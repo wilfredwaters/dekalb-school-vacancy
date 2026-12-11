@@ -45,6 +45,13 @@
   </div>
   <p class="note" id="when"></p>
   <button id="aboutBtn">About and sources</button>
+  <div id="find">
+    <input id="search" type="search" placeholder="Find a school" aria-label="Find a school, any level" autocomplete="off" spellcheck="false">
+    <div id="sorts" role="group" aria-label="Sort the list">
+      <button data-sort="empty">Emptiest</button><button data-sort="full">Fullest</button><button data-sort="name">A&ndash;Z</button>
+    </div>
+    <div id="found" aria-live="polite"></div>
+  </div>
   <div id="list"></div>
 </div>
 

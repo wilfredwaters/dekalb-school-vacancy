@@ -141,7 +141,7 @@ function inset(feature, style){
   return new Inset(rings, Object.assign({renderer:pen, fill:false, interactive:false, noClip:true, smoothFactor:0, opacity:1, lineCap:'butt'}, style));
 }
 
-var state = {level:'es', stop:COUNT_YEAR, emptyFirst:true};
+var state = {level:'es', stop:COUNT_YEAR, sort:'empty'};
 var on = {zones:true, nums:true, dip:true, pov:true, free:true, cha:false, over:true, near:true, under:true, driver:true, poor:true};
 var groups = {zones:L.layerGroup().addTo(map), marks:L.layerGroup().addTo(map), dots:L.layerGroup().addTo(map), nums:L.layerGroup().addTo(map), cha:L.layerGroup(), picked:L.layerGroup().addTo(map)};
 
@@ -338,28 +338,62 @@ function showText(){
     : 'Circles are schools open in ' + state.stop + ', sized by seats. Today\'s zones are outlined only: past boundaries were different.';
 }
 
+// Letters and digits only, so "el miller" finds "E. L. Miller ES"
+function plain(s){ return s.toLowerCase().replace(/[^a-z0-9]/g, ''); }
+var SORTS = {
+  empty:function(a, b){ return a.v.filled - b.v.filled; },
+  full:function(a, b){ return b.v.filled - a.v.filled; },
+  name:function(a, b){ return a.s.n.localeCompare(b.s.n); }
+};
+
+// The level's schools, or while searching, every match at any level
 function showList(){
-  var rows = [];
+  var query = plain($('search').value), rows = [];
   SCHOOLS.forEach(function(s, i){
-    var v = inLevel(s) && seatsAt(s, state.stop);
+    var v = (query ? plain(s.n).indexOf(query) >= 0 : inLevel(s)) && seatsAt(s, state.stop);
     if (v){ rows.push({i:i, s:s, v:v}); }
   });
-  rows.sort(function(a, b){ return (a.v.filled - b.v.filled) * (state.emptyFirst ? 1 : -1); });
-  $('list').innerHTML = '<div class="hd"><span>' + rows.length + ' schools, ' + (state.emptyFirst ? 'emptiest' : 'fullest') + ' first</span><button data-sort>Reverse</button></div>' +
-    rows.map(function(r){
-      return '<button class="it" data-i="' + r.i + '"><i style="background:' + color(r.v.filled) + '"></i><span>' + esc(r.s.n) + (r.v.old ? '&dagger;' : '') + '</span><em>' +
-        pct(r.v.filled) + ' full &middot; ' + (r.v.empty < 0 ? fmt(-r.v.empty) + ' over' : fmt(r.v.empty) + ' empty') + '</em></button>';
-    }).join('');
+  rows.sort(SORTS[state.sort]);
+
+  $('found').textContent = query && !rows.length ? 'No school open in ' + stopYear() + ' matches.' : rows.length + (rows.length === 1 ? ' school' : ' schools') + (query ? ', all levels' : '');
+  $('list').innerHTML = rows.map(function(r){
+    return '<button class="it" data-i="' + r.i + '"><i style="background:' + color(r.v.filled) + '"></i><span>' + esc(r.s.n) + (r.v.old ? '&dagger;' : '') + '</span><em>' +
+      pct(r.v.filled) + ' full &middot; ' + (r.v.empty < 0 ? fmt(-r.v.empty) + ' over' : fmt(r.v.empty) + ' empty') + '</em></button>';
+  }).join('');
 }
-$('list').addEventListener('click', function(ev){
-  if (ev.target.closest('[data-sort]')){ state.emptyFirst = !state.emptyFirst; showList(); return; }
-  var b = ev.target.closest('.it');
-  if (!b){ return; }
+function setSort(key){
+  state.sort = key;
+  document.querySelectorAll('#sorts button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.sort === key); });
+  showList();
+}
+$('sorts').addEventListener('click', function(ev){ if (ev.target.dataset.sort){ setSort(ev.target.dataset.sort); } });
+
+function openSchool(i){
   stop();
-  var s = SCHOOLS[b.dataset.i];
+  var s = SCHOOLS[i];
+  if (!inLevel(s)){ setLevel(s.l); }     // a search can find another level
   if (!identifying()){ infoTab.click(); } // a name in the list is a direct request
   pick(s);
   if (!map.getBounds().contains(s.at)){ map.panTo(s.at); }
+}
+$('list').addEventListener('click', function(ev){
+  var b = ev.target.closest('.it');
+  if (b){ openSchool(b.dataset.i); }
+});
+
+// Keyboard: Enter opens the first match, arrows walk the list, Escape clears
+$('search').addEventListener('input', showList);
+$('search').addEventListener('keydown', function(ev){
+  var first = $('list').querySelector('.it');
+  if (ev.key === 'Enter' && first && this.value){ openSchool(first.dataset.i); }
+  if (ev.key === 'ArrowDown' && first){ ev.preventDefault(); first.focus(); }
+  if (ev.key === 'Escape'){ this.value = ''; showList(); }
+});
+$('list').addEventListener('keydown', function(ev){
+  var to = {ArrowDown:'nextElementSibling', ArrowUp:'previousElementSibling'}[ev.key];
+  if (!to){ return; }
+  ev.preventDefault();
+  (document.activeElement[to] || (ev.key === 'ArrowUp' ? $('search') : document.activeElement)).focus();
 });
 
 // --- Chart: students against seats ------------------------------------------
@@ -495,4 +529,5 @@ document.querySelector('.poor-line').textContent = POOR_LINE;
 var hash = location.hash.slice(1).split('/');
 if (+hash[1] >= FIRST_YEAR){ state.stop = Math.min(+hash[1], FORECAST_STOP); $('slider').value = state.stop; }
 setLevel(LEVEL[hash[0]] ? hash[0] : 'es');
+setSort(state.sort);
 })();
