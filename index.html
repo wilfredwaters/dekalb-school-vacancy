@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeKalb's Empty Seats</title>
+<meta name="description" content="Empty and overfilled public schools in DeKalb County, Georgia, by attendance zone, and how that changed from 1970 to 2026.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="locate.js"></script>
+<script src="dock.js"></script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="map"></div>
+<button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
+<div id="sheet">
+
+<div id="title">
+  <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/">&larr; Other ESJ Apps</a>
+  <h1>DeKalb's Empty Seats</h1>
+  <p class="sub">In 1970 DeKalb County's public schools held three students for every two seats. Today one seat in four is empty, while some schools are still overfull. Press Play to watch it change.</p>
+  <div id="levels" role="group" aria-label="School level">
+    <button data-level="es">Elementary</button><button data-level="ms">Middle</button><button data-level="hs">High</button><button data-level="all">All</button>
+  </div>
+
+  <div id="layers">
+    <div class="lay"><label><input type="checkbox" data-layer="zones" checked><span><b>Share of seats filled</b></span></label>
+      <div class="cats">
+        <div id="ramp"><i></i><span><b>140%+</b><b>100%</b><b>40% or less</b></span></div>
+        <button data-cat="over" aria-pressed="true">Over 100%</button>
+        <button data-cat="near" aria-pressed="true">80&ndash;100%</button>
+        <button data-cat="under" aria-pressed="true">Under 80%</button>
+      </div></div>
+    <div class="lay"><label><input type="checkbox" data-layer="nums" checked><span>Number of empty seats (&ldquo;over&rdquo; = students beyond capacity)</span></label></div>
+    <div class="lay"><label><input type="checkbox" data-layer="dip" checked><i class="sw dip"></i><span>Zone has a census tract where <b>no high school diploma</b> is a top-3 structural driver of vulnerability</span></label></div>
+    <div class="lay"><label><input type="checkbox" data-layer="pov" checked><i class="sw pov"></i><span>Zone where <b>poverty</b> is a major issue</span></label>
+      <div class="cats">
+        <button data-cat="driver" aria-pressed="true">Top-3 driver in a tract</button>
+        <button data-cat="poor" aria-pressed="true"></button>
+      </div></div>
+    <div class="lay"><label><input type="checkbox" data-layer="free" checked><i class="sw dot"></i><span>Schools with no zone: magnet, theme, arts</span></label></div>
+    <div class="lay"><label><input type="checkbox" data-layer="cha"><i class="sw cha"></i><span>Charter schools (no capacity published)</span></label></div>
+  </div>
+  <p class="note" id="when"></p>
+  <button id="aboutBtn">About and sources</button>
+  <div id="list"></div>
+</div>
+
+<div id="panel">
+  <div id="row">
+    <button id="play" aria-label="Play">&#9654; Play</button>
+    <span id="yr"></span>
+    <input id="slider" type="range" aria-label="Year">
+  </div>
+  <div id="count" aria-live="polite"></div>
+  <div id="chartbox"><svg id="chart" role="img" aria-label="Students and seats per year, 1970 to 2026"></svg><div id="tip"></div></div>
+</div>
+
+</div>
+
+<div id="about" role="dialog" aria-modal="true" aria-label="About this map"><div class="box">
+  <h2>About this map</h2>
+  <p>It shows how full each DeKalb County School District school is, colored over the area the school serves today, for elementary, middle and high schools. The timeline replays every school since 1970.</p>
+
+  <h3>How to read it</h3>
+  <ul>
+    <li><b>Color</b> is students divided by seats. Dark red is overfull, green is about full, yellow is mostly empty. Red starts above 100%. Green sits at 90&ndash;100%: the district's own map labels schools between about 82% and 103% &ldquo;Good&rdquo;.</li>
+    <li><b>Vacancy rate</b> is the share of seats with no student. <b>The number</b> on each zone is the count of empty seats.</li>
+    <li><b>2029 forecast</b>, the last stop, shows the newest figures from the district's Student Assignment Project, Engagement Session 4 (December 2026), for fall 2029 if today's boundaries stay. They cover 44 schools in six northern and central clusters. Every other school shows its October 2026 count, marked &dagger;.</li>
+    <li><b>2026</b> is where the map opens: the actual count on October 13, 2026, for every school.</li>
+    <li><b>1970 to 2025</b> shows circles, not filled zones, because past boundaries were different. Circle size is the number of seats. Today's zones stay as thin lines for reference.</li>
+    <li><b>Dashed outline:</b> the zone has a census tract where having no high school diploma is one of the three largest structural drivers of the CDC vulnerability score.</li>
+    <li><b>Blue outline:</b> the zone has a tract where poverty is one of those three drivers, or <span class="poor-line"></span>% or more of the zone's residents live below 150% of the poverty line. That is the level of the poorest quarter of DeKalb's tracts.</li>
+  </ul>
+
+  <h3>Sources</h3>
+  <ul>
+    <li><a href="https://www.dekalbschoolsga.org/divisions/access-and-opportunity/sap/engagement-session-4" target="_blank" rel="noopener">Engagement Session 4 presentation</a>, slides 16&ndash;18, 21 and 22: forecasts for fall 2029.</li>
+    <li><a href="https://www.dekalbschoolsga.org/fs/resource-manager/view/d3e27430-bf92-4c8a-8127-b7cc13dc7260" target="_blank" rel="noopener">School Enrollment and Capacity Report, October 2026</a> (version of November 2, 2026).</li>
+    <li>DeKalb County School District planning department, ArcGIS Online: <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/EnrollmentPoints/FeatureServer" target="_blank" rel="noopener">enrollment and capacity, 1970&ndash;2025</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/ESMSHS/FeatureServer" target="_blank" rel="noopener">current zones</a> and <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/schools/FeatureServer" target="_blank" rel="noopener">schools</a>.</li>
+    <li><a href="https://www.atsdr.cdc.gov/place-health/php/svi/index.html" target="_blank" rel="noopener">CDC/ATSDR Social Vulnerability Index 2022</a>. The structural drivers come from the <a href="https://wilfredwaters.github.io/atlanta-geographical-expedition/" target="_blank" rel="noopener">Atlanta Geographical Expedition map</a>, which explains the method.</li>
+    <li>Base map: Esri World Light Gray Canvas (Esri, HERE, Garmin, &copy; OpenStreetMap contributors).</li>
+  </ul>
+
+  <h3>Limits</h3>
+  <ul>
+    <li>The color describes the school, not the children who live in the zone. Many attend a school elsewhere, and many schools take students from outside their zone.</li>
+    <li>Capacity is the district's figure. For older years it looks like a modern method applied backward: many schools keep one number for decades. Classes were larger in the 1970s, so &ldquo;151% full&rdquo; then may not have felt like 151% today.</li>
+    <li>Round 4 counts building work due before 2029, so some capacities are higher than today's: Dresden, Cross Keys High and Sequoyah Middle. For Montgomery, this map uses today's 600 seats, which match the district's printed 118%, not the 1,056 planned with a second campus. Round 4 prints no capacity for Cary Reynolds; today's 456 is used.</li>
+    <li>The 2025 and 2026 capacities of a few schools differ because the district revised them, for example the School of the Arts (1,054, then 744).</li>
+    <li>Zone poverty and diploma rates are estimates. They assume people are spread evenly within each census tract. A tract counts for a zone when at least a quarter of the tract lies in the zone, or a quarter of the zone lies in the tract.</li>
+    <li>The vulnerability data covers 2018&ndash;2022 and has wide margins of error in small tracts.</li>
+    <li>The zone lines are simplified by up to 15 meters, and the district's own layers differ slightly at some edges. To check an address, use the <a href="https://www.dekalbschoolsga.org/divisions/access-and-opportunity/sap" target="_blank" rel="noopener">district's School Locator</a>.</li>
+    <li>City Schools of Decatur and Atlanta Public Schools run their own schools and are not shown. Coralwood, a pre-K center, is left out.</li>
+  </ul>
+  <p>Map by Wil Waters. Not a product of the school district. Code and data: <a href="https://github.com/wilfredwaters/dekalb-school-vacancy" target="_blank" rel="noopener">github.com/wilfredwaters/dekalb-school-vacancy</a>.</p>
+  <p><button id="closeAbout">Close</button></p>
+</div></div>
+
+<script src="app.js"></script>
+<script src="grab.js"></script>
+</body>
+</html>

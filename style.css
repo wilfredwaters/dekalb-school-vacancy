@@ -1,0 +1,98 @@
+/* Phone drag bar: hidden on desktop, where the sheet adds no box. */
+#grab{display:none}
+#sheet{display:contents}
+:root{
+  --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d0d0d0; --panel:rgba(255,255,255,.96);
+  --over:#b5121b; --full:#4fae5a; --empty:#ffe234; --pov:#2446c8;
+}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
+#map{position:absolute;top:0;left:0;right:0;bottom:190px}
+button{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius:6px;background:#fff;color:var(--fg);cursor:pointer}
+
+/* Timeline under the map */
+#panel{position:absolute;left:0;right:0;bottom:0;height:190px;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;padding:6px 16px 8px;box-sizing:border-box}
+#row{display:flex;align-items:center;gap:10px}
+#yr{font:700 26px/1 Georgia,serif;flex:none;width:68px;height:36px}
+#yr small{display:block;font:600 10px/1.2 sans-serif;color:var(--muted)}
+#slider{flex:1;min-width:100px}
+#count{font-size:13px;margin-top:2px}
+#chartbox{position:relative;flex:1;min-height:0;margin-top:4px}
+#chart{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none}
+#tip{position:absolute;z-index:5;top:0;display:none;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.35;white-space:nowrap}
+
+/* Panel beside the map */
+#title{background:var(--panel);padding:10px 14px 16px;box-sizing:border-box}
+#title h1{font:700 19px/1.2 Georgia,serif;margin:0 0 4px}
+#title .sub{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.esj{display:inline-block;margin:0 0 4px;font:600 12px/1.4 -apple-system,"Segoe UI",Arial,sans-serif;color:inherit;opacity:.8}
+#levels{display:flex;margin:0 0 10px}
+#levels button{flex:1;border-radius:0;margin-left:-1px;padding:6px 2px;font-size:12.5px;min-height:32px}
+#levels button:first-child{border-radius:6px 0 0 6px;margin:0}
+#levels button:last-child{border-radius:0 6px 6px 0}
+#levels button[aria-pressed="true"]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+
+/* Layer list: a checkbox per layer; its categories fold away while it is off. */
+.lay label{display:flex;gap:7px;align-items:flex-start;min-height:24px;font-size:13px;cursor:pointer}
+.lay input{flex:none;width:16px;height:16px;margin:1px 0 0}
+.lay .cats{margin:0 0 6px 23px;display:flex;gap:6px;flex-wrap:wrap}
+.lay .cats button{font:12px sans-serif;padding:3px 7px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--fg)}
+.lay .cats button[aria-pressed="false"]{opacity:.4;text-decoration:line-through}
+.lay label:has(input:not(:checked))+.cats{display:none}
+#ramp{flex:1 0 100%}
+#ramp i{display:block;height:12px;border-radius:3px}
+#ramp span{position:relative;display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+#ramp b:nth-child(2){position:absolute;left:40%;transform:translateX(-50%)}
+.sw{flex:none;display:inline-block;width:22px;height:12px;margin-top:3px;box-sizing:border-box}
+.sw.pov{border:4px solid var(--pov)}
+.sw.dip{border:2px dashed #000;outline:1px solid #fff}
+.sw.dot{width:12px;border-radius:50%;background:var(--full);border:1.5px solid #222;margin:3px 5px}
+.sw.cha{width:10px;height:10px;border-radius:50%;border:2px solid #666;margin:4px 6px}
+.note{font-size:11.5px;color:var(--muted);margin:6px 0}
+
+#list{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+#list .hd{display:flex;justify-content:space-between;align-items:center;font:600 12px sans-serif;margin:0 0 4px}
+#list .hd button{font:12px sans-serif;padding:3px 7px}
+#list .it{display:flex;gap:7px;align-items:baseline;width:100%;text-align:left;border:0;border-radius:4px;padding:3px 4px;background:transparent;color:var(--fg);font:12.5px/1.35 -apple-system,"Segoe UI",Arial,sans-serif}
+#list .it:hover,#list .it:focus{background:rgba(128,128,128,.16)}
+#list .it i{flex:none;width:10px;height:10px;border-radius:2px;border:1px solid rgba(0,0,0,.4);align-self:center}
+#list .it span{flex:1}
+#list .it em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Map marks */
+path.sch{transition:fill .35s,stroke-opacity .35s}
+.num{pointer-events:none;text-align:center;white-space:nowrap;color:#111;font:700 12px/1.1 -apple-system,"Segoe UI",Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}
+.num div{position:absolute;transform:translate(-50%,-50%)}
+.num small{display:none;font:600 10.5px/1.15 sans-serif}
+.named .num small{display:block}
+.leaflet-popup-content{font-size:13px;max-height:330px;overflow:auto}
+.leaflet-popup-content .big{font:700 18px/1.2 Georgia,serif;margin:4px 0}
+.leaflet-popup-content .lbl{color:#5f6368}
+.leaflet-popup-content div{margin-top:5px}
+.leaflet-popup-content svg{display:block;margin-top:6px}
+
+#about{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
+#about .box{background:var(--bg);max-width:680px;max-height:85vh;overflow:auto;border-radius:10px;padding:18px 22px;box-shadow:0 4px 24px rgba(0,0,0,.3)}
+#about h2{font:700 20px Georgia,serif;margin:0 0 8px}
+#about h3{font-size:15px;margin:16px 0 4px}
+
+/* Phone: map on top, drag bar, everything else scrolls underneath. */
+@media (max-width:700px){
+  :root{--mapH:50svh}
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100svh}
+  #map{position:relative;bottom:auto;flex:none;height:var(--mapH)}
+  #grab{display:flex;flex:none;justify-content:center;align-items:center;min-height:36px;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);touch-action:none;cursor:row-resize}
+  #grab span{width:40px;height:5px;border-radius:3px;background:#9a9aa2}
+  #sheet{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;background:var(--bg)}
+  #sheet>*{flex-shrink:0}
+  #panel{position:relative;height:210px;order:1;background:var(--bg);border-top:0}
+  #title{order:2;background:var(--bg)}
+  .lay label,#list .it{min-height:36px;align-items:center}
+  .lay .cats button,#row button,#aboutBtn,#levels button{min-height:36px}
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#17181b;--fg:#e8e8ea;--muted:#a0a3a8;--line:#3a3b40;--panel:rgba(23,24,27,.95)}
+  button{background:#26272b;border-color:#555}
+  #levels button[aria-pressed="true"]{background:#e8e8ea;color:#17181b}
+  .leaflet-popup-content{color:#1d1d1f}
+}

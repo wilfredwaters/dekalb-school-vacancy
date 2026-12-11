@@ -1,0 +1,45 @@
+id,name,capacity,enrollment,utilization
+113,Ashford Park ES,480,873,182
+118,Austin ES,984,813,83
+120,Avondale ES,648,690,106
+133,Briar Vista ES,528,474,90
+132,Briarlake ES,480,377,79
+136,Brockett ES,504,397,79
+325,Cary Reynolds ES,,230,
+152,Chesnut ES,456,528,116
+164,Doraville United ES,984,1032,105
+176,Dresden ES,960,542,56
+180,Dunwoody ES,960,662,69
+185,Evansdale ES,528,504,95
+190,Fernbank ES,984,905,92
+213,Hawthorne ES,432,373,86
+215,Henderson Mill ES,504,468,93
+218,Hightower ES,504,548,109
+220,Huntley Hills ES,504,610,121
+225,Idlewood ES,768,425,55
+140,John Lewis ES,984,699,71
+236,Kingsley ES,504,366,73
+250,Laurel Ridge ES,504,474,94
+256,Livsey ES,312,334,
+260,McLendon ES,528,349,66
+270,Midvale ES,552,553,100
+278,Montclair ES,648,413,64
+284,Montgomery ES,600,706,118
+305,Oak Grove ES,504,420,83
+315,Pleasantdale ES,984,778,79
+350,Sagamore Hills ES,456,382,84
+398,Smoke Rise ES,984,1091,111
+484,Vanderlyn ES,552,469,85
+496,Woodward ES,696,494,71
+521,Chamblee MS,1080,1184,110
+573,Druid Hills MS,1170,1025,88
+549,Henderson MS,1590,1302,82
+565,Peachtree MS,1230,1236,100
+570,Sequoyah MS,1240,1378,111
+592,Tucker MS,1170,1242,106
+522,Chamblee HS,1705,1874,110
+529,Cross Keys HS,1400,1249,89
+533,Druid Hills HS,1395,1502,108
+535,Dunwoody HS,1550,1748,113
+555,Lakeside HS,1705,1989,117
+593,Tucker HS,1736,1738,100
