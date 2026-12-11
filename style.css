@@ -58,17 +58,25 @@ button{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius
 #list .it span{flex:1}
 #list .it em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
+/* Details, docked on the right. Minimized, the map shows names only. */
+#info{background:var(--panel);padding:10px 14px 16px;box-sizing:border-box;font-size:13px}
+#info .ihd{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px}
+#infoBtn{display:none}
+#detail h2{font:700 17px/1.2 Georgia,serif;margin:0 0 2px}
+#detail .big{font:700 22px/1.2 Georgia,serif;margin:8px 0 4px}
+#detail .lbl{color:var(--muted)}
+#detail div{margin-top:7px}
+#detail a{color:inherit}
+#detail svg{display:block;width:100%;margin-top:8px}
+.no-right #map path.leaflet-interactive{cursor:grab}
+
 /* Map marks */
+#map path:focus{outline:none} /* the picked outline shows it instead */
 path.sch{transition:fill .35s,stroke-opacity .35s}
 .num{pointer-events:none;text-align:center;white-space:nowrap;color:#111;font:700 12px/1.1 -apple-system,"Segoe UI",Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}
 .num div{position:absolute;transform:translate(-50%,-50%)}
 .num small{display:none;font:600 10.5px/1.15 sans-serif}
 .named .num small{display:block}
-.leaflet-popup-content{font-size:13px;max-height:330px;overflow:auto}
-.leaflet-popup-content .big{font:700 18px/1.2 Georgia,serif;margin:4px 0}
-.leaflet-popup-content .lbl{color:#5f6368}
-.leaflet-popup-content div{margin-top:5px}
-.leaflet-popup-content svg{display:block;margin-top:6px}
 
 #about{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
 #about .box{background:var(--bg);max-width:680px;max-height:85vh;overflow:auto;border-radius:10px;padding:18px 22px;box-shadow:0 4px 24px rgba(0,0,0,.3)}
@@ -86,7 +94,12 @@ path.sch{transition:fill .35s,stroke-opacity .35s}
   #sheet{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;background:var(--bg)}
   #sheet>*{flex-shrink:0}
   #panel{position:relative;height:210px;order:1;background:var(--bg);border-top:0}
-  #title{order:2;background:var(--bg)}
+  #info{order:2;background:var(--bg);border-top:1px solid var(--line)}
+  #info .ihd{display:flex;justify-content:space-between;align-items:center}
+  #infoBtn{display:block;min-height:36px}
+  .no-right #detail{display:none}
+  .no-right #info .ihd{border:0;margin:0;padding:0}
+  #title{order:3;background:var(--bg);border-top:1px solid var(--line)}
   .lay label,#list .it{min-height:36px;align-items:center}
   .lay .cats button,#row button,#aboutBtn,#levels button{min-height:36px}
 }
@@ -94,5 +107,4 @@ path.sch{transition:fill .35s,stroke-opacity .35s}
   :root{--bg:#17181b;--fg:#e8e8ea;--muted:#a0a3a8;--line:#3a3b40;--panel:rgba(23,24,27,.95)}
   button{background:#26272b;border-color:#555}
   #levels button[aria-pressed="true"]{background:#e8e8ea;color:#17181b}
-  .leaflet-popup-content{color:#1d1d1f}
 }

@@ -12,6 +12,7 @@ var OVER_ABOVE = 1, UNDER_BELOW = 0.8;   // legend categories
 var DOT_SCALE = 0.36, ZONED_DOT = 2.5;   // circle radius = sqrt(seats) * DOT_SCALE
 var NAME_ZOOM = {es:12.5, ms:11, hs:11}; // school names join the numbers from here
 var COL = {over:'#b5121b', empty:'#ffe234', pov:'#2446c8'};
+var PHONE_W = 700;                       // phone layout, as in style.css
 var BOLD_ZOOM = 12;                      // thinner outlines before this zoom
 var LABEL_H = 14, LABEL_CH = 7.2;        // a number's height and width per letter, px
 var LEVEL = {es:'elementary', ms:'middle', hs:'high', all:'all'};
@@ -95,6 +96,7 @@ function totals(stop, test){
 
 var BOTTOM = '190px';
 dock.panel({id:'title', side:'left', width:370, bottom:BOTTOM});
+dock.panel({id:'info', side:'right', width:300, bottom:BOTTOM});
 var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 var OSM = '&copy; OpenStreetMap contributors', CREDIT = ' | Data: DeKalb County School District, CDC/ATSDR';
 var map = L.map('map', {zoomSnap:.25, maxZoom:17});
@@ -109,6 +111,8 @@ var pen = L.svg({padding:.5});
 // Schools get their own pane, so redrawn zones never cover them
 map.createPane('schools').style.zIndex = 450;
 var dotPen = L.svg({padding:.5, pane:'schools'});
+map.createPane('picked').style.zIndex = 455;
+map.getPane('picked').style.pointerEvents = 'none';
 var county = L.geoJSON({type:'FeatureCollection', features:ZONES.hs}).getBounds();
 map.fitBounds(county, {padding:[8, 8]});
 locateMe(map, {zoom:function(){ return 14; }, area:[[33.6, -84.36], [33.98, -84.0]], place:'DeKalb County'});
@@ -139,7 +143,7 @@ function inset(feature, style){
 
 var state = {level:'es', stop:COUNT_YEAR, emptyFirst:true};
 var on = {zones:true, nums:true, dip:true, pov:true, free:true, cha:false, over:true, near:true, under:true, driver:true, poor:true};
-var groups = {zones:L.layerGroup().addTo(map), marks:L.layerGroup().addTo(map), dots:L.layerGroup().addTo(map), nums:L.layerGroup().addTo(map), cha:L.layerGroup()};
+var groups = {zones:L.layerGroup().addTo(map), marks:L.layerGroup().addTo(map), dots:L.layerGroup().addTo(map), nums:L.layerGroup().addTo(map), cha:L.layerGroup(), picked:L.layerGroup().addTo(map)};
 
 function zonesFilled(){ return state.stop >= COUNT_YEAR && state.level !== 'all'; }
 function isPoor(p){ return on.pov && (on.driver && p.pt.length || on.poor && p.poor); }
@@ -159,8 +163,7 @@ function drawZones(){
     if (past){ return; }
 
     if (fill){
-      shape.bindPopup(function(){ return popup(s, p); }, {maxWidth:310})
-        .bindTooltip(function(){ return tipText(s); }, {sticky:true});
+      onPoint(shape, s);
     }
 
     // From the zone's edge inward: dashes, then the blue band
@@ -196,7 +199,7 @@ function seatText(v){ return v.empty < 0 ? fmt(-v.empty) + ' over' : fmt(v.empty
 // Schools: one lasting circle each, so color and size glide between years
 var dots = SCHOOLS.map(function(s){
   var dot = L.circleMarker(s.at, {renderer:dotPen, pane:'schools', className:'sch', color:'#222', weight:1.2, fillOpacity:.85});
-  dot.bindPopup(function(){ return popup(s, zoneOf(s)); }, {maxWidth:310}).bindTooltip(function(){ return tipText(s); });
+  onPoint(dot, s);
   return dot;
 });
 function zoneOf(s){
@@ -213,38 +216,36 @@ function drawDots(){
     dot.setStyle({fillColor:plain ? '#222' : color(v.filled), weight:plain ? 1 : 1.2, color:plain ? '#fff' : '#222'});
     dot.setRadius(plain ? ZONED_DOT : Math.sqrt(v.seats) * DOT_SCALE * (zonesFilled() ? .75 : 1));
     groups.dots.addLayer(dot);
-    if (dot.isTooltipOpen()){ dot.getTooltip().update(); }
   });
 }
 
 CHARTERS.forEach(function(c){
-  L.circleMarker(c.at, {renderer:dotPen, pane:'schools', radius:6, color:'#666', weight:2, fillColor:'#fff', fillOpacity:.8})
-    .bindTooltip(esc(c.n))
-    .bindPopup('<b>' + esc(c.n) + '</b><br><span class="lbl">Charter school</span><div>' + fmt(c.e) + ' students in October 2026. The district publishes no capacity, so there is no vacancy rate.</div><div class="lbl">Source: ' + link(URL_COUNT, 'October 2026 report') + '</div>')
-    .addTo(groups.cha);
+  onPoint(L.circleMarker(c.at, {renderer:dotPen, pane:'schools', radius:6, color:'#666', weight:2, fillColor:'#fff', fillOpacity:.8}).addTo(groups.cha), c);
 });
 
 function nameLabels(){ map.getContainer().classList.toggle('named', map.getZoom() >= (NAME_ZOOM[state.level] || 99)); }
 map.on('zoomend', function(){ nameLabels(); if (zonesFilled()){ drawZones(); } });
 
-// --- Popups ------------------------------------------------------------
+// --- Details panel ------------------------------------------------------------
 
 function vacancy(v){ return v.empty < 0 ? pct(v.filled - 1) + ' over capacity' : pct(1 - v.filled) + ' vacant'; }
 function stopName(v){
   if (state.stop < COUNT_YEAR){ return String(state.stop); }
   return state.stop === COUNT_YEAR || v.old ? 'October 2026 count' : 'Fall 2029 forecast, current boundaries';
 }
-function tipText(s){
-  var v = seatsAt(s, state.stop);
-  return v ? '<b>' + esc(s.n) + '</b><br>' + vacancy(v) + ' &middot; ' + (v.empty < 0 ? fmt(-v.empty) + ' students over' : fmt(v.empty) + ' empty seats') + '<br>' + stopName(v) : esc(s.n);
-}
 
-function popup(s, zone){
+function charterText(c){
+  return '<h2>' + esc(c.n) + '</h2><span class="lbl">Charter school</span><div>' + fmt(c.e) + ' students in October 2026. The district publishes no capacity, so there is no vacancy rate.</div><div class="lbl">Source: ' + link(URL_COUNT, 'October 2026 report') + '</div>';
+}
+function schoolText(s, zone){
   var v = seatsAt(s, state.stop);
-  if (!v){ return '<b>' + esc(s.n) + '</b>'; }
+  if (!v){
+    return '<h2>' + esc(s.n) + '</h2><span class="lbl">' + ONE[s.l] + '</span><div>' +
+      (state.stop < s.y ? 'Not open yet in ' + state.stop + '. The record starts in ' + s.y : 'No longer open under this name in ' + stopYear() + '. The record ends in ' + (s.y + s.s.length - 1)) + '.</div>' + spark(s);
+  }
 
   var forecast = state.stop === FORECAST_STOP && s.f;
-  var html = '<b>' + esc(s.n) + '</b><br><span class="lbl">' + ONE[s.l] + (s.id && !s.z ? ', no attendance zone' : '') + ' &middot; ' + stopName(v) + '</span>' +
+  var html = '<h2>' + esc(s.n) + '</h2><span class="lbl">' + ONE[s.l] + (s.id && !s.z ? ', no attendance zone' : '') + ' &middot; ' + stopName(v) + '</span>' +
     '<div class="big">' + vacancy(v) + '</div>' +
     '<div>' + fmt(v.students) + ' students, ' + fmt(v.seats) + ' seats: ' + (v.empty < 0 ? fmt(-v.empty) + ' students over' : fmt(v.empty) + ' empty') + '.</div>';
 
@@ -267,7 +268,47 @@ function popup(s, zone){
 }
 function tractList(names){ return 'census tract' + (names.length > 1 ? 's ' : ' ') + names.join(', '); }
 
-// Small chart in the popup: students against seats, as long as the school ran
+function stopYear(){ return state.stop === FORECAST_STOP ? FORECAST_YEAR : state.stop; }
+
+// The panel keeps its school while the years play. Minimizing it turns
+// identifying off: hovering then shows the name and nothing else.
+var picked = null, infoTab = document.querySelectorAll('.dock-tab')[1];
+function identifying(){ return !document.body.classList.contains('no-right'); }
+// Pointing at a shape fills the panel; the map itself shows only the name.
+// Touch screens have no hover, so there a tap does it.
+function onPoint(layer, x){
+  layer.bindTooltip(esc(x.n), {sticky:true});
+  layer.on('mouseover', function(){ if (identifying() && x !== picked){ pick(x); } });
+  layer.on('click', function(){
+    if (!identifying()){ return; }
+    pick(x);
+    if (window.innerWidth <= PHONE_W){ $('info').scrollIntoView({block:'start'}); }
+  });
+}
+function pick(x){ picked = x; showInfo(); }
+function showInfo(){
+  var x = picked;
+  $('detail').innerHTML = !x ? '<span class="lbl">' + (L.Browser.mobile ? 'Tap' : 'Point at') + ' a zone or school for its details. Minimize this panel to stop identifying.</span>' : x.s ? schoolText(x, zoneOf(x)) : charterText(x);
+
+  // Show on the map what the panel describes
+  groups.picked.clearLayers();
+  if (!x || !identifying() || x.s && !seatsAt(x, state.stop)){ return; }
+  if (x.s && x.z && zonesFilled() && x.l === state.level){
+    var zone = ZONES[x.l].filter(function(f){ return f.properties.id === x.id; })[0];
+    [['#fff', 7], ['#111', 4]].forEach(function(k){ L.geoJson(zone, {pane:'picked', interactive:false, smoothFactor:.5, style:{color:k[0], weight:k[1], fill:false, opacity:1}}).addTo(groups.picked); });
+    return;
+  }
+  var r = x.s ? Math.sqrt(seatsAt(x, state.stop).seats) * DOT_SCALE : 6;
+  [['#fff', 7], ['#111', 4]].forEach(function(k){ L.circleMarker(x.at, {pane:'picked', interactive:false, radius:r + 5, color:k[0], weight:k[1], fill:false}).addTo(groups.picked); });
+}
+function infoToggled(){
+  $('infoBtn').textContent = identifying() ? 'Hide' : 'Show';
+  showInfo();
+}
+new MutationObserver(infoToggled).observe(document.body, {attributes:true, attributeFilter:['class']});
+$('infoBtn').addEventListener('click', function(){ infoTab.click(); });
+
+// Small chart in the panel: students against seats, as long as the school ran
 function spark(s){
   var W = 270, H = 64, PAD = 13, n = s.s.length;
   if (n < 2){ return ''; }
@@ -275,8 +316,8 @@ function spark(s){
   function line(k){
     return s.s.map(function(p, i){ return p ? (i && s.s[i - 1] ? 'L' : 'M') + (i / (n - 1) * W).toFixed(1) + ' ' + (PAD + (1 - p[k] / top) * (H - 2 * PAD)).toFixed(1) : ''; }).join('');
   }
-  return '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Students and seats over time"><path d="' + line(PAIR.seats) + '" fill="none" stroke="#888" stroke-width="2" stroke-dasharray="4 3"/><path d="' + line(PAIR.students) + '" fill="none" stroke="#1d1d1f" stroke-width="2"/>' +
-    '<text x="0" y="9" font-size="10" fill="#5f6368">students (solid), seats (dashed)</text><text x="0" y="' + (H - 1) + '" font-size="10" fill="#5f6368">' + s.y + '</text><text x="' + W + '" y="' + (H - 1) + '" font-size="10" text-anchor="end" fill="#5f6368">' + (s.y + n - 1) + '</text></svg>';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Students and seats over time"><path d="' + line(PAIR.seats) + '" fill="none" stroke="#888" stroke-width="2" stroke-dasharray="4 3"/><path d="' + line(PAIR.students) + '" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<text x="0" y="9" font-size="10" fill="currentColor" opacity=".7">students (solid), seats (dashed)</text><text x="0" y="' + (H - 1) + '" font-size="10" fill="currentColor" opacity=".7">' + s.y + '</text><text x="' + W + '" y="' + (H - 1) + '" font-size="10" text-anchor="end" fill="currentColor" opacity=".7">' + (s.y + n - 1) + '</text></svg>';
 }
 
 // --- Panel text and the list ---------------------------------------------
@@ -316,7 +357,9 @@ $('list').addEventListener('click', function(ev){
   if (!b){ return; }
   stop();
   var s = SCHOOLS[b.dataset.i];
-  L.popup({maxWidth:310}).setLatLng(s.at).setContent(popup(s, zoneOf(s))).openOn(map);
+  if (!identifying()){ infoTab.click(); } // a name in the list is a direct request
+  pick(s);
+  if (!map.getBounds().contains(s.at)){ map.panTo(s.at); }
 });
 
 // --- Chart: students against seats ------------------------------------------
@@ -394,15 +437,14 @@ function go(to){
   var refill = zonesFilled() || to >= COUNT_YEAR;
   state.stop = to;
   $('slider').value = to;
-  map.closePopup();
   if (refill){ drawZones(); } // past years share the same thin lines
-  drawDots(); showText(); showList(); markChart();
+  drawDots(); showText(); showList(); markChart(); showInfo();
 }
 function setLevel(level){
   state.level = level;
   document.querySelectorAll('#levels button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.level === level); });
-  map.closePopup();
-  nameLabels(); draw(); drawChart();
+  if (picked && picked.s && !inLevel(picked)){ picked = null; }
+  nameLabels(); draw(); drawChart(); showInfo();
 }
 
 var timer = null, speed = dock.speed($('play'));
