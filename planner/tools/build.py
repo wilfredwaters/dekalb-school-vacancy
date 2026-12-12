@@ -13,6 +13,7 @@ import csv
 import json
 import pathlib
 import subprocess
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA, APP = ROOT / "data", ROOT.parent / "data"
@@ -80,7 +81,8 @@ def residence():
 
 
 def units():
-    subprocess.run(["duckdb", "-bail"], input=(ROOT / "tools/build.sql").read_text(), text=True, cwd=ROOT, check=True)
+    if "--reuse" not in sys.argv:  # the gap-filling step takes about two minutes
+        subprocess.run(["duckdb", "-bail"], input=(ROOT / "tools/build.sql").read_text(), text=True, cwd=ROOT, check=True)
     placed = {u["oid"]: u for u in json.loads((DATA / "out_units.json").read_text())}
 
     counts = {}

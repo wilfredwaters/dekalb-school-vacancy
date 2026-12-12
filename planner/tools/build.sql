@@ -9,15 +9,34 @@ CREATE TABLE pu AS
 SELECT row_number() OVER (ORDER BY OBJECTID) n, OBJECTID oid, utm(geom) geom
 FROM ST_Read('data/planning_units.geojson') WHERE NOT ST_IsEmpty(utm(geom));
 
--- Simplified together (10 m), so neighbors keep one shared edge. Each step
+-- Fill the gaps between units (roads, creeks, parks, land with no homes), so the
+-- units tile the district like zones do. Each gap goes to the nearest unit:
+-- points every 60 m along every unit's edge, a Voronoi cell around each point,
+-- cells joined by unit, cut to the district.
+--
+--   unit A  ░ gap ░  unit B        unit A ▓▓▓|▓▓▓ unit B
+--                          ──►            (split halfway)
+CREATE TABLE district AS SELECT ST_Union_Agg(utm(geom)) geom FROM ST_Read('../data/zones.geojson');
+CREATE TABLE rings AS SELECT oid, unnest(ST_Dump(ST_Boundary(geom))).geom line FROM pu;
+CREATE TABLE edge_pts AS
+SELECT oid, unnest(ST_Dump(ST_Points(line))).geom pt FROM rings
+UNION ALL
+SELECT oid, unnest(ST_Dump(ST_LineInterpolatePoints(line, LEAST(1.0, 60 / ST_Length(line)), true))).geom FROM rings WHERE ST_Length(line) > 60;
+CREATE TABLE cells AS SELECT unnest(ST_Dump(ST_VoronoiDiagram(ST_Collect(list(pt))))).geom cell FROM edge_pts;
+CREATE TABLE owned AS SELECT e.oid, c.cell FROM cells c JOIN edge_pts e ON ST_Contains(c.cell, e.pt);
+CREATE TABLE tiled AS
+SELECT pu.n, pu.oid, ST_CollectionExtract(ST_MakeValid(ST_Union(ST_Intersection(ST_Union_Agg(o.cell), (SELECT geom FROM district)), any_value(pu.geom))), 3) geom
+FROM owned o JOIN pu USING (oid) GROUP BY pu.n, pu.oid;
+
+-- Simplified together (35 m), so neighbors keep one shared edge and the file stays small. Each step
 -- returns one collection in input order; path[1] is the unit it came from.
 CREATE MACRO parts(c) AS TABLE
 SELECT part.path[1] n, ST_CollectionExtract(ST_Union_Agg(part.geom), 3) geom
 FROM (SELECT unnest(ST_Dump(c)) part) GROUP BY 1;
 
-CREATE TABLE clean AS SELECT * FROM parts((SELECT ST_CoverageClean(list(geom ORDER BY n)) FROM pu));
+CREATE TABLE clean AS SELECT * FROM parts((SELECT ST_CoverageClean(list(geom ORDER BY n)) FROM tiled));
 CREATE TABLE light AS
-SELECT pu.oid, thin.geom FROM parts((SELECT ST_CoverageSimplify(list(geom ORDER BY n), 10) FROM clean)) thin JOIN pu USING (n);
+SELECT pu.oid, thin.geom FROM parts((SELECT ST_CoverageSimplify(list(geom ORDER BY n), 35) FROM clean)) thin JOIN pu USING (n);
 
 CREATE TABLE inside AS SELECT oid, ST_PointOnSurface(geom) pt FROM pu;
 
@@ -40,6 +59,5 @@ COPY (
   FROM light a JOIN light b ON a.oid < b.oid AND ST_Intersects(a.geom, b.geom)
   WHERE NOT ST_IsEmpty(ST_CollectionExtract(ST_Intersection(a.geom, b.geom), 2))) TO 'data/out_edges.json' (ARRAY true);
 
--- Neighbors, for keeping zones in one piece: units within 150 m of each other.
--- The units leave gaps for roads, creeks, parks and land with no homes.
-COPY (SELECT a.oid a, b.oid b FROM pu a JOIN pu b ON a.oid < b.oid AND ST_DWithin(a.geom, b.geom, 150)) TO 'data/out_next.json' (ARRAY true);
+-- Neighbors, for keeping zones in one piece: units that touch, now the gaps are filled
+COPY (SELECT a.oid a, b.oid b FROM light a JOIN light b ON a.oid < b.oid AND ST_DWithin(a.geom, b.geom, 2)) TO 'data/out_next.json' (ARRAY true);

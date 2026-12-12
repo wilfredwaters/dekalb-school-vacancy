@@ -128,3 +128,5 @@ button:disabled{opacity:.5;cursor:wait}
 #explainBtn{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
 /* Planning mode stands out */
 .modes button:last-child{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
+.num{pointer-events:none;text-align:center;white-space:nowrap;color:#111;font:700 12px/1.1 -apple-system,"Segoe UI",Arial,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}
+.num div{position:absolute;transform:translate(-50%,-50%)}

@@ -55,7 +55,7 @@ var ALLOW = [
   {k:'build', name:'New schools on district land'}
 ];
 
-var state = {pick:'reassign', level:0, year:2031, today:false, moves:true};
+var state = {pick:'reassign', level:0, year:2031, today:false, moves:false, nums:true};
 var results = {}, running = {};
 
 function $(id){ return document.getElementById(id); }
@@ -202,7 +202,8 @@ var unitLayers = UNITS.map(function(u, i){
 });
 map.fitBounds(L.featureGroup(unitLayers).getBounds(), {padding:[6, 6]});
 
-var lines = L.polyline([], {renderer:canvas, color:'#222', weight:1.4, interactive:false}).addTo(map);
+// Same look as "Today and history": solid zones, thin dark lines, small school dots, empty seats in the middle
+var lines = L.polyline([], {renderer:canvas, color:'#333', weight:1, interactive:false}).addTo(map);
 var moveLines = L.polyline([], {renderer:canvas, color:'#000', weight:.8, dashArray:'2 3', interactive:false}).addTo(map);
 map.createPane('schools').style.zIndex = 450;
 var svg = L.svg({pane:'schools'});
@@ -213,6 +214,9 @@ var marks = PLACES.map(function(p, j){
   return dot;
 });
 var badges = L.layerGroup().addTo(map);
+var nums = L.layerGroup().addTo(map);
+var LABEL_H = 14, LABEL_CH = 7.2;   // a number's height and width per letter, px
+map.on('zoomend', function(){ drawMap(); });
 
 function identifying(){ return !document.body.classList.contains('no-right'); }
 
@@ -228,8 +232,8 @@ function drawMap(){
 
   // Areas: the color of the school they go to
   UNITS.forEach(function(u, i){
-    var j = assignOf(plan, k, i, year), has = u.d[k] > 0;
-    unitLayers[i].setStyle({fillColor:j >= 0 ? color(full[j]) : '#ccc', fillOpacity:has ? .7 : .25});
+    var j = assignOf(plan, k, i, year);
+    unitLayers[i].setStyle({fillColor:j >= 0 ? color(full[j]) : '#ccc', fillOpacity:.72});
   });
 
   // Zone lines where neighbors go to different schools; dotted where an area changes school
@@ -261,15 +265,45 @@ function drawMap(){
     var here = use && use[0] === LEVELS[k];
     var shown = here || a && (a.from === LEVELS[k] || a.to === LEVELS[k]);
     if (!shown){ marks[j].remove(); return; }
-    var seats = use ? use[1] : 0;
-    marks[j].setRadius(Math.max(4, Math.sqrt(seats || 400) * .22))
-      .setStyle({fillColor:here ? color(full[j]) : '#999', color:a ? '#000' : '#222', weight:a ? 2.5 : 1.2, dashArray:here ? null : '3 2'})
+    // Zoned schools: a small dark dot, their zone carries the color. Magnets and theme schools: colored
+    var zoned = p.zoned && here;
+    marks[j].setRadius(a ? 6 : zoned ? 2.5 : Math.max(4, Math.sqrt(use ? use[1] : 400) * .2))
+      .setStyle({fillColor:zoned ? '#222' : here ? color(full[j]) : '#999', color:a ? '#000' : zoned ? '#fff' : '#222', weight:a ? 2.5 : 1, dashArray:here ? null : '3 2'})
       .addTo(map);
     if (a){
       var text = {close:'closes', convert:LEVELS[k] === a.to ? 'becomes ' + LEVEL_NAME[LEVELS.indexOf(a.to)] : 'now ' + LEVEL_NAME[LEVELS.indexOf(a.to)], add:'+' + a.seats + ' seats', new:'new'}[a.type];
       L.marker(p.at, {interactive:false, keyboard:false, icon:L.divIcon({className:'badge', iconSize:[0, 0],
         html:'<div class="tag ' + a.type + '" style="transform:translate(-50%,-160%)">' + esc(text) + '</div>'})}).addTo(badges);
     }
+  });
+
+  drawNums(plan, k, year, full);
+}
+
+// Empty seats in the middle of each zone, as in "Today and history"; where two
+// would overlap, the larger number stays
+function drawNums(plan, k, year, full){
+  nums.clearLayers();
+  if (!state.nums){ return; }
+  var asToday = state.today || plan === TODAY, mid = {};
+  UNITS.forEach(function(u, i){
+    var j = assignOf(plan, k, i, year), w = u.d[k] + 0.01;
+    if (j < 0){ return; }
+    var m = mid[j] || (mid[j] = [0, 0, 0]);
+    m[0] += u.at[0] * w; m[1] += u.at[1] * w; m[2] += w;
+  });
+  var labels = Object.keys(mid).map(function(j){
+    var p = PLACES[j], seats = seatsOf(plan, j, asToday ? 2026 : year);
+    if (!seats || !p.zoned){ return null; }
+    var empty = Math.round(seats - full[j] * seats), text = empty < 0 ? fmt(-empty) + ' over' : fmt(empty);
+    var at = [mid[j][0] / mid[j][2], mid[j][1] / mid[j][2]];
+    return {at:at, px:map.latLngToContainerPoint(at), text:text, size:Math.abs(empty), w:(text.length + 1) * LABEL_CH};
+  }).filter(Boolean).sort(function(a, b){ return b.size - a.size; });
+  var kept = [];
+  labels.forEach(function(l){
+    if (kept.some(function(o){ return Math.abs(o.px.x - l.px.x) < (o.w + l.w) / 2 && Math.abs(o.px.y - l.px.y) < LABEL_H; })){ return; }
+    kept.push(l);
+    L.marker(l.at, {interactive:false, keyboard:false, icon:L.divIcon({className:'num', iconSize:[0, 0], html:'<div>' + esc(l.text) + '</div>'})}).addTo(nums);
   });
 }
 
@@ -467,6 +501,7 @@ $('pick').addEventListener('change', function(){ choose(this.value); });
 $('levels').addEventListener('click', function(ev){ if (ev.target.dataset.level){ setLevel(+ev.target.dataset.level); } });
 $('today').addEventListener('change', function(){ state.today = this.checked; refresh(); });
 $('moves').addEventListener('change', function(){ state.moves = this.checked; refresh(); });
+$('nums').addEventListener('change', function(){ state.nums = this.checked; drawMap(); });
 document.querySelector('[role=group][aria-label=View]').addEventListener('click', function(ev){ if (ev.target.dataset.view){ setView(ev.target.dataset.view); } });
 
 function setLevel(k){ state.level = k; refresh(); }
