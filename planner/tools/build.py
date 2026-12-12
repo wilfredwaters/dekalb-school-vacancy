@@ -136,6 +136,23 @@ def poverty(out):
         u["dip"] = int(bool(t) and "NOHSDP" in drivers.get(t, []))
 
 
+def flag_shapes(out):
+    """Poverty and no-diploma areas as one shape each, for hatching: the blocks dissolved."""
+    rows_ = [{"oid": u["id"], "poor": u["poor"], "dip": u["dip"], "shape": json.dumps(u["shape"])} for u in out]
+    (DATA / "out_flags_in.json").write_text(json.dumps(rows_))
+    sql = """
+    LOAD spatial;
+    CREATE TABLE b AS SELECT poor, dip, ST_MakeValid(ST_GeomFromGeoJSON(shape)) g FROM read_json('data/out_flags_in.json');
+    COPY (SELECT 'pov' k, ST_AsGeoJSON(ST_ReducePrecision(ST_SimplifyPreserveTopology(ST_Union_Agg(g), 0.00005), 0.00001)) shape FROM b WHERE poor = 1
+          UNION ALL
+          SELECT 'dip', ST_AsGeoJSON(ST_ReducePrecision(ST_SimplifyPreserveTopology(ST_Union_Agg(g), 0.00005), 0.00001)) FROM b WHERE dip = 1)
+      TO 'data/out_flags.json' (ARRAY true);
+    """
+    subprocess.run(["duckdb", "-bail"], input=sql, text=True, cwd=ROOT, check=True)
+    shapes = json.loads((DATA / "out_flags.json").read_text())
+    return {r["k"]: r["shape"] if isinstance(r["shape"], dict) else json.loads(r["shape"]) for r in shapes}
+
+
 # --- Buildings and sites -----------------------------------------------------
 
 def buildings():
@@ -200,7 +217,7 @@ if __name__ == "__main__":
     supt_assign = {oid: s for oid, s in supt.items()}
     print("superintendent: blocks in the recommendation", len(supt_assign))
 
-    parts = {"YEARS": YEARS, "SUPT": supt_assign, "UNITS": plan_units, "EDGES": edges, "NEXT": near, "ZONE_LINES": zone_lines, "BUILDINGS": buildings(), "SITES": sites()}
+    parts = {"YEARS": YEARS, "SUPT": supt_assign, "FLAG_SHAPES": flag_shapes(plan_units), "UNITS": plan_units, "EDGES": edges, "NEXT": near, "ZONE_LINES": zone_lines, "BUILDINGS": buildings(), "SITES": sites()}
     text = "\n".join(f"var {k} = {json.dumps(v, separators=(',', ':'))};" for k, v in parts.items())
     (ROOT / "plan-data.js").write_text("// Made by tools/build.py. Don't edit.\n" + text + "\n")
     print("plan-data.js", round(len(text) / 1e6, 1), "MB | units", len(plan_units), "| poor", sum(u["poor"] for u in plan_units))

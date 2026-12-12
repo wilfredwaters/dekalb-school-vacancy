@@ -13,7 +13,6 @@ var DOT_SCALE = 0.36, ZONED_DOT = 2.5;   // circle radius = sqrt(seats) * DOT_SC
 var NAME_ZOOM = {es:12.5, ms:11, hs:11}; // school names join the numbers from here
 var COL = {over:'#b5121b', empty:'#ffe234', pov:'#2446c8'};
 var PHONE_W = 700;                       // phone layout, as in style.css
-var BOLD_ZOOM = 12;                      // thinner outlines before this zoom
 var LABEL_H = 14, LABEL_CH = 7.2;        // a number's height and width per letter, px
 var LEVEL = {es:'elementary', ms:'middle', hs:'high', all:'all'};
 var ONE = {es:'Elementary school', ms:'Middle school', hs:'High school'};
@@ -117,30 +116,6 @@ var county = L.geoJSON({type:'FeatureCollection', features:ZONES.hs}).getBounds(
 map.fitBounds(county, {padding:[8, 8]});
 locateMe(map, {zoom:function(){ return 14; }, area:[[33.6, -84.36], [33.98, -84.0]], place:'DeKalb County'});
 
-// An outline that stays inside its own zone, so neighbors' lines never mix:
-// a double-width stroke, clipped to the zone.
-var clips = 0;
-var Inset = L.Polygon.extend({
-  onAdd:function(m){
-    this._clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
-    this._clip.id = 'inset' + (++clips);
-    this._clip.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
-    L.Polygon.prototype.onAdd.call(this, m);
-    this._path.parentNode.appendChild(this._clip);
-    this._path.setAttribute('clip-path', 'url(#' + this._clip.id + ')');
-  },
-  onRemove:function(m){ this._clip.remove(); L.Polygon.prototype.onRemove.call(this, m); },
-  _updatePath:function(){
-    L.Polygon.prototype._updatePath.call(this);
-    this._clip.firstChild.setAttribute('d', this._path.getAttribute('d') || 'M0 0');
-  }
-});
-function inset(feature, style){
-  var g = feature.geometry;
-  var rings = L.GeoJSON.coordsToLatLngs(g.coordinates, g.type === 'Polygon' ? 1 : 2);
-  return new Inset(rings, Object.assign({renderer:pen, fill:false, interactive:false, noClip:true, smoothFactor:0, opacity:1, lineCap:'butt'}, style));
-}
-
 var state = {level:'es', stop:COUNT_YEAR, sort:'empty'};
 var on = {zones:true, nums:true, dip:true, pov:true, free:true, cha:false, over:true, near:true, under:true, driver:true, poor:true};
 var groups = {zones:L.layerGroup().addTo(map), marks:L.layerGroup().addTo(map), dots:L.layerGroup().addTo(map), nums:L.layerGroup().addTo(map), cha:L.layerGroup(), picked:L.layerGroup().addTo(map)};
@@ -150,6 +125,10 @@ function isPoor(p){ return on.pov && (on.driver && p.pt.length || on.poor && p.p
 
 // Zones: filled now, thin lines in the past. The "All" view has no zones.
 function drawZones(){
+  drawZoneShapes();
+  Hatch.into(pen._container);
+}
+function drawZoneShapes(){
   groups.zones.clearLayers(); groups.marks.clearLayers(); groups.nums.clearLayers();
   if (state.level === 'all'){ return; }
   var crowded = zonesFilled() ? crowdedZones() : {};
@@ -166,14 +145,9 @@ function drawZones(){
       onPoint(shape, s);
     }
 
-    // From the zone's edge inward: dashes, then the blue band
-    var dash = on.dip && p.dt.length;
-    var bold = map.getZoom() >= BOLD_ZOOM;
-    if (isPoor(p)){ inset(z, {color:COL.pov, weight:(dash ? 9 : 5) + (bold ? 4 : 0)}).addTo(groups.marks); }
-    if (dash){
-      inset(z, {color:'#fff', weight:bold ? 7 : 5}).addTo(groups.marks);
-      inset(z, {color:'#000', weight:bold ? 6 : 4, dashArray:bold ? '8 6' : '5 4'}).addTo(groups.marks);
-    }
+    // Hatching over the zone: poverty at 45 degrees, no diploma at 135 (hatch.js)
+    if (isPoor(p)){ L.geoJSON(z, {renderer:pen, style:Hatch.style('pov')}).addTo(groups.marks); }
+    if (on.dip && p.dt.length){ L.geoJSON(z, {renderer:pen, style:Hatch.style('dip')}).addTo(groups.marks); }
 
     if (fill && on.nums && !crowded[p.id]){
       L.marker(p.mid, {interactive:false, keyboard:false, icon:L.divIcon({className:'num', iconSize:[0, 0],

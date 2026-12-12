@@ -24,7 +24,7 @@ var HORIZON = [5, 5, 10];      // years each milestone stands for: 2027-31, 2032
 var LIFE = 30, DISRUPTION_YEARS = 20; // years capital and one-off moves are spread over
 var MAX_ROUNDS = 60;
 var SCRAP_UNITS = 12, SCRAP_SHARE = 0.15; // a zone piece this small, beside its zone's main piece, is a scrap
-var TRIES = 16;                // changes tried fully each round, the most promising first
+var TRIES = 5;                 // changes of each kind tried fully each round, the most promising first
 var SEARCH_PASSES = 3, FINAL_PASSES = 30; // inner-loop passes while searching, and at the end
 var CLOSE_BELOW = 0.95;        // only schools under this share full are tried for closing
 var NEAR_KM = 8;               // shortage this close to a building makes a change worth trying
@@ -469,7 +469,11 @@ function candidates(m, ctx, plan){
       });
     }
   });
-  return out.sort(function(x, y){ return y.value - x.value; }).slice(0, TRIES);
+  // The best few of each kind: closures look valuable on paper (a building's
+  // running cost), and ranked together they crowded out building and adding seats
+  var kinds = {};
+  out.sort(function(x, y){ return y.value - x.value; }).forEach(function(c){ (kinds[c.type] = kinds[c.type] || []).push(c); });
+  return [].concat.apply([], Object.keys(kinds).map(function(k){ return kinds[k].slice(0, TRIES); }));
 }
 
 function apply(m, plan, move){

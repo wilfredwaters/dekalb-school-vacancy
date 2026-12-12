@@ -217,11 +217,45 @@ locateMe(map, {zoom:function(){ return 14; }, area:[[33.6, -84.36], [33.98, -84.
 var canvas = L.canvas({padding:.3});
 var unitLayers = UNITS.map(function(u, i){
   var layer = L.geoJSON(u.shape, {renderer:canvas, smoothFactor:.5, style:{weight:0, fillOpacity:.65}});
-  layer.on('mouseover', function(){ if (identifying()){ showUnit(i); } });
-  layer.on('click', function(){ if (identifying()){ showUnit(i); } });
+  // Pointing anywhere in a zone shows that zone's school, as in "Today and history"
+  layer.bindTooltip(function(){ var j = zoneAt(i); return j >= 0 ? esc(PLACES[j].n) : ''; }, {sticky:true});
+  layer.on('mouseover click', function(){ if (identifying()){ showZone(i); } });
   return layer.addTo(map);
 });
+
+// The school whose zone holds block i, for the level and year shown
+function zoneAt(i){
+  var v = view(state.pick), plan = v ? v.plan : TODAY, year = v ? state.year : 2026;
+  return assignOf(plan, state.level, i, year);
+}
+
+// Outline of one school's zone: the block edges where it meets another zone
+var zoneRing = L.polyline([], {renderer:canvas, color:'#000', weight:3.5, interactive:false});   // on the map once it has a view
+var blockAt = {};
+UNITS.forEach(function(u, i){ blockAt[u.id] = i; });
+function outlineZone(j){
+  var line = [];
+  if (j >= 0){
+    EDGES.forEach(function(e){
+      var a = blockAt[e[0]], b = blockAt[e[1]];
+      if (a == null || b == null){ return; }
+      if ((zoneAt(a) === j) !== (zoneAt(b) === j)){ line.push(e[2].map(function(q){ return [q[1], q[0]]; })); }
+    });
+  }
+  zoneRing.setLatLngs(line);
+}
+
+var shownZone = -1;
+function clearZone(){ shownZone = -1; zoneRing.setLatLngs([]); }
+function showZone(i){
+  var j = zoneAt(i);
+  if (j < 0){ return; }
+  if (j !== shownZone){ outlineZone(j); shownZone = j; }
+  showPlace(j);
+  $('detail').insertAdjacentHTML('beforeend', blockLine(i));
+}
 map.fitBounds(L.featureGroup(unitLayers).getBounds(), {padding:[6, 6]});
+zoneRing.addTo(map);
 
 // Same look as "Today and history": solid zones, thin dark lines, small school dots, empty seats in the middle
 var lines = L.polyline([], {renderer:canvas, color:'#333', weight:1, interactive:false}).addTo(map);
@@ -236,26 +270,20 @@ var marks = PLACES.map(function(p, j){
 });
 var badges = L.layerGroup().addTo(map);
 
-// Poverty and no-diploma areas: outlined where a flagged area meets one that is
-// not. They stay put from plan to plan, so you can see where zone lines cut
+// Poverty and no-diploma areas, hatched (hatch.js) in their own pane above the
+// zones. They stay put from plan to plan, so you can see where zone lines cut
 // through poor neighborhoods. Same rules as "Today and history".
-var flagLines = (function(){
-  var at = {}, out = {pov:[], dip:[]};
-  UNITS.forEach(function(u, i){ at[u.id] = i; });
-  EDGES.forEach(function(e){
-    var a = UNITS[at[e[0]]], b = UNITS[at[e[1]]];
-    if (!a || !b){ return; }
-    var line = e[2].map(function(q){ return [q[1], q[0]]; });
-    if (a.poor !== b.poor){ out.pov.push(line); }
-    if (a.dip !== b.dip){ out.dip.push(line); }
-  });
-  // The blue line first, the dashed one on top of it, with no backing, so both show
-  return {
-    dip:L.polyline(out.dip, {renderer:canvas, color:'#000', weight:2, dashArray:'6 5', interactive:false}),
-    pov:L.polyline(out.pov, {renderer:canvas, color:'#2446c8', weight:3, interactive:false})
-  };
-})();
-function drawFlags(){ ['pov', 'dip'].forEach(function(k){ flagLines[k].removeFrom(map); if (state[k]){ flagLines[k].addTo(map); } }); }
+map.createPane('hatch').style.zIndex = 420;
+map.getPane('hatch').style.pointerEvents = 'none';
+var hatchPen = L.svg({pane:'hatch'});
+var flagLayers = {
+  pov:L.geoJSON(FLAG_SHAPES.pov, {renderer:hatchPen, pane:'hatch', style:Hatch.style('pov')}),
+  dip:L.geoJSON(FLAG_SHAPES.dip, {renderer:hatchPen, pane:'hatch', style:Hatch.style('dip')})
+};
+function drawFlags(){
+  ['pov', 'dip'].forEach(function(k){ flagLayers[k].removeFrom(map); if (state[k]){ flagLayers[k].addTo(map); } });
+  Hatch.into(hatchPen._container);
+}
 drawFlags();
 var nums = L.layerGroup().addTo(map);
 var LABEL_H = 14, LABEL_CH = 7.2;   // a number's height and width per letter, px
@@ -325,6 +353,7 @@ function drawMap(){
   });
 
   drawNums(plan, k, year, full);
+  if (shownZone >= 0){ outlineZone(shownZone); }   // the outlined zone follows the plan, level and year
 }
 
 // Empty seats in the middle of each zone, as in "Today and history"; where two
@@ -356,19 +385,14 @@ function drawNums(plan, k, year, full){
 
 // --- Details panel ------------------------------------------------------------
 
-function showUnit(i){
-  var u = UNITS[i], v = view(state.pick), r = v && v.result, f = r ? r.f : [1, 1, 1];
-  var html = '<h2>Census block ' + u.id + '</h2><span class="lbl">' + [u.poor && 'Poverty is a major issue here', u.dip && 'no high school diploma is a top-3 structural driver'].filter(Boolean).join('; ') + '</span>';
-  html += '<table><tr><th></th><th>2026</th><th>2046</th></tr>' + LEVELS.map(function(lv, k){
-    return '<tr><td>' + LEVEL_NAME[k] + '</td><td>' + u.d[k].toFixed(0) + '</td><td>' + (u.d[k] * u.g[2] * f[2]).toFixed(0) + '</td></tr>';
-  }).join('') + '</table><div class="lbl">Students living here, by level</div>';
-  LEVELS.forEach(function(lv, k){
-    var now = TODAY.assign[k][i], then = v ? v.plan.assign[k][i] : now;
-    if (!(u.d[k] > 0)){ return; }
-    html += '<div><b>' + LEVEL_NAME[k][0].toUpperCase() + LEVEL_NAME[k].slice(1) + ':</b> ' + (now >= 0 ? esc(PLACES[now].n) : 'none') +
-      (then !== now && then >= 0 ? ' &rarr; <b>' + esc(PLACES[then].n) + '</b>' : '') + '</div>';
-  });
-  $('detail').innerHTML = html;
+// Small print under the zone: the block under the pointer, and whether this plan moves it
+function blockLine(i){
+  var u = UNITS[i], v = view(state.pick), k = state.level;
+  var now = TODAY.assign[k][i], then = v && !v.today ? v.plan.assign[k][i] : now;
+  var flags = [u.poor && 'poverty is a major issue', u.dip && 'no high school diploma is a top-3 structural driver'].filter(Boolean);
+  return '<div class="lbl" style="margin-top:12px;border-top:1px solid var(--line);padding-top:6px">Under the pointer: ' + (Math.round(u.d[k]) === 1 ? 'about 1 ' + LEVEL_NAME[k] + ' student lives' : Math.round(u.d[k]) ? 'about ' + Math.round(u.d[k]) + ' ' + LEVEL_NAME[k] + ' students live' : 'no ' + LEVEL_NAME[k] + ' students live') + ' in this census block' +
+    (then !== now && now >= 0 && then >= 0 ? '; this plan moves it from ' + esc(PLACES[now].n) + ' to ' + esc(PLACES[then].n) : '') + '.' +
+    (flags.length ? ' Here ' + flags.join(', and ') + '.' : '') + '</div>';
 }
 
 function showPlace(j){
@@ -551,7 +575,7 @@ $('nums').addEventListener('change', function(){ state.nums = this.checked; draw
 ['dip', 'pov'].forEach(function(k){ $(k).addEventListener('change', function(){ state[k] = this.checked; drawFlags(); }); });
 document.querySelector('[role=group][aria-label=View]').addEventListener('click', function(ev){ if (ev.target.dataset.view){ setView(ev.target.dataset.view); } });
 
-function setLevel(k){ state.level = k; refresh(); }
+function setLevel(k){ state.level = k; clearZone(); refresh(); }
 function setView(name){
   $('grid').hidden = name !== 'grid';
   $('map').style.visibility = name === 'grid' ? 'hidden' : '';
@@ -629,7 +653,10 @@ $('closeAbout').addEventListener('click', function(){ about(false); });
 $('about').addEventListener('click', function(ev){ if (ev.target === this){ about(false); } });
 document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape'){ about(false); } });
 
-new MutationObserver(function(){ $('infoBtn').textContent = identifying() ? 'Hide' : 'Show'; }).observe(document.body, {attributes:true, attributeFilter:['class']});
+new MutationObserver(function(){
+  $('infoBtn').textContent = identifying() ? 'Hide' : 'Show';
+  if (!identifying()){ clearZone(); }   // minimized: names only, no outline
+}).observe(document.body, {attributes:true, attributeFilter:['class']});
 $('infoBtn').addEventListener('click', function(){ infoTab.click(); });
 
 function refresh(){

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="planner.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="../locate.js"></script>
+<script src="../hatch.js"></script>
 <script src="../dock.js"></script>
 <script src="plan-data.js"></script>
 <script src="solver.js"></script>
@@ -150,6 +151,7 @@
     <li>Distances are straight lines with a 1.3 detour factor, not routes. The district has published drive times from about 148,000 addresses, but only for the six northern clusters.</li>
     <li>The dollar figures are rough public-sector estimates, chosen to make trade-offs comparable, not a budget. They decide how many closures a plan proposes, so they deserve checking against district budget figures.</li>
     <li>The search finds good plans, not a proven best one. Results shift a little from run to run and with small changes, by a few percent in zone pieces and students moved.</li>
+    <li>New schools rarely win. Adding seats to a crowded school costs $45,000 a seat with no new building to run; a new school costs $60,000 to $80,000 a seat plus about $1 million a year to operate. The vacant district land in the crowded north is 9 to 18 acres, big enough only for an elementary school, or a middle school at the former Briarcliff High. Even under high growth, with additions switched off and running costs cut to 30%, the shortage left near any vacant site is too small to fill a new school, so the solver changes a building's level instead.</li>
     <li>Feeder patterns are priced, not required. A school counts as split when at least 10% of its students go on to a second school. Today 10 elementary and 1 middle school are split this way.</li>
     <li>Zone pieces: a few of today's zones already come in more than one piece, split by a lake or a highway. The planner leaves those alone and reports pieces against today's.</li>
     <li>Converting levels: the seats a building gives at another level are assumed (elementary to middle 1.0&times;, elementary to high 0.8&times;, middle to high 0.85&times;). New schools: 750, 1,100 or 1,600 seats, on vacant district land of at least 8, 15 or 25 acres.</li>

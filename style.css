@@ -43,8 +43,8 @@ button{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius
 #ramp span{position:relative;display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 #ramp b:nth-child(2){position:absolute;left:40%;transform:translateX(-50%)}
 .sw{flex:none;display:inline-block;width:22px;height:12px;margin-top:3px;box-sizing:border-box}
-.sw.pov{border:4px solid var(--pov)}
-.sw.dip{border:2px dashed #000;outline:1px solid #fff}
+.sw.pov{border:1px solid #888; /* CSS stripes run across the gradient: 135deg draws the map's 45-degree lines */ background:repeating-linear-gradient(135deg,var(--pov) 0 .7px,transparent .7px 5px)}
+.sw.dip{border:1px solid #888;background:repeating-linear-gradient(45deg,#000 0 .7px,transparent .7px 5px)}
 .sw.dot{width:12px;border-radius:50%;background:var(--full);border:1.5px solid #222;margin:3px 5px}
 .sw.cha{width:10px;height:10px;border-radius:50%;border:2px solid #666;margin:4px 6px}
 .note{font-size:11.5px;color:var(--muted);margin:6px 0}
