@@ -26,8 +26,15 @@ var PRESETS = [
   {key:'trips', name:'Shortest trips', note:'Trips count three times as much.', s:{allow:ALL, knobs:{trips:3}}},
   {key:'fair', name:'Fairness first', note:'Trips from poor areas and closures that hit them count three times as much.', s:{allow:ALL, knobs:{equity:3}}},
   {key:'lean', name:'Lowest running cost', note:'Empty seats count twice, running buildings 1.5 times.', s:{allow:ALL, knobs:{empty:2, running:1.5}}},
-  {key:'mine', name:'My plan', note:'Your settings.'}
+  {key:'feederfree', name:'Feeders ignored', note:'Reassign only, with no value on classmates moving up together.', s:{allow:REASSIGN, knobs:{feeder:0}}},
+  {key:'feederstrict', name:'Feeders kept strictly', note:'Reassign only, with feeder splits counting four times as much.', s:{allow:REASSIGN, knobs:{feeder:4}}},
+  {key:'mine', name:'My plan', note:'Your settings.'},
+  // Not shown as plans: the rest of the feeder trade-off table
+  {key:'feederhalf', hidden:true, s:{allow:REASSIGN, knobs:{feeder:0.5}}},
+  {key:'feederdouble', hidden:true, s:{allow:REASSIGN, knobs:{feeder:2}}}
 ];
+var SHOWN = PRESETS.filter(function(p){ return !p.hidden; });
+var FEEDER_STEPS = [['feederfree', 0], ['feederhalf', 0.5], ['reassign', 1], ['feederdouble', 2], ['feederstrict', 4]];
 
 var KNOBS = [
   {k:'trips', name:'Trips', unit:'$250 per student-km'},
@@ -398,7 +405,7 @@ var BOUNDS = (function(){
 function drawGrid(){
   var grid = $('grid');
   if (grid.hidden){ return; }
-  grid.innerHTML = PRESETS.map(function(p){
+  grid.innerHTML = SHOWN.map(function(p){
     return '<button class="tile' + (p.key === state.pick ? ' on' : '') + '" data-key="' + p.key + '"><h3>' + esc(p.name) + '</h3><p>' + esc(p.note) + '</p><canvas width="420" height="420"></canvas><div class="stats"></div></button>';
   }).join('');
   grid.querySelectorAll('.tile').forEach(function(tile){ drawTile(tile, tile.dataset.key); });
@@ -454,7 +461,7 @@ $('grid').addEventListener('click', function(ev){
 
 // --- Controls ---------------------------------------------------------------------
 
-$('pick').innerHTML = PRESETS.map(function(p){ return '<option value="' + p.key + '">' + esc(p.name) + '</option>'; }).join('');
+$('pick').innerHTML = SHOWN.map(function(p){ return '<option value="' + p.key + '">' + esc(p.name) + '</option>'; }).join('');
 $('pick').addEventListener('change', function(){ state.pick = this.value; refresh(); });
 $('levels').addEventListener('click', function(ev){ if (ev.target.dataset.level){ setLevel(+ev.target.dataset.level); } });
 $('today').addEventListener('change', function(){ state.today = this.checked; refresh(); });
@@ -528,7 +535,19 @@ function refresh(){
   $('pick').value = state.pick;
   document.querySelectorAll('#levels button').forEach(function(b){ b.setAttribute('aria-pressed', +b.dataset.level === state.level); });
   $('verdict').innerHTML = verdict(state.pick);
-  drawMap(); drawActions(); drawNumbers(); drawGrid();
+  drawMap(); drawActions(); drawNumbers(); drawGrid(); drawFeeders();
+}
+
+// --- Feeder flexibility: what keeping classmates together costs ----------------
+
+function drawFeeders(){
+  var rows = FEEDER_STEPS.map(function(s){ return {w:s[1], r:results[s[0]]}; });
+  if (rows.some(function(x){ return !x.r; })){ $('feeders').innerHTML = '<p class="note">Solving the five versions&hellip;</p>'; return; }
+  var b = rows[0].r.base, loose = rows[0].r.plan, strict = rows[rows.length - 1].r.plan;
+  $('feeders').innerHTML = '<p class="note">Reassign only, solved five times with feeder patterns valued from not at all to four times the default. Today ' + b.splits[0] + ' elementary and ' + b.splits[1] + ' middle schools split.</p>' +
+    '<table class="ftab"><tr><th>Feeder weight</th><th>Split elem. / mid.</th><th>Temporary-classroom student-years</th><th>Students moved</th></tr>' +
+    rows.map(function(x){ var p = x.r.plan; return '<tr><td>' + x.w + '&times;</td><td>' + p.splits[0] + ' / ' + p.splits[1] + '</td><td>' + fmt(p.portableYears) + '</td><td>' + fmt(p.moved) + '</td></tr>'; }).join('') +
+    '</table><p class="note">Ignoring feeders frees the solver to fill every empty seat: ' + fmt(loose.portableYears) + ' student-years in temporary classrooms, but ' + loose.splits[0] + ' elementary schools split. Holding feeders strictly keeps classmates together (' + strict.splits[0] + ' split) at the price of ' + fmt(strict.portableYears) + ' student-years in temporary classrooms: whole feeder chains must move together, so seats in the next cluster stay out of reach.</p>';
 }
 
 // --- Explain this plan, at three reading levels -------------------------------

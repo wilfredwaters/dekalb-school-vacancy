@@ -17,6 +17,7 @@ var STEPS = [
   {at:'#detail', say:'Point at any area or school and its details appear here. This is Ashford Park Elementary: 480 seats, 16 portable classrooms, and many more children zoned for it.', act:function(){ Planner.place(113); }},
   {at:'#pick', say:'Now "Reassign only": nothing built or demolished. The planner only redraws zones, and may change a building\'s level.', click:true, act:function(){ Planner.pick('reassign'); }},
   {at:'#verdict', say:'The verdict: what the plan costs a year, how many student-years in temporary classrooms it leaves, how many students change school, and how many feeder patterns split.'},
+  {at:'#feeders', say:'Feeder flexibility: the same plan solved five times, from ignoring feeder patterns to holding them strictly. Keeping classmates together costs seats: the stricter the feeders, the more students stay in temporary classrooms.'},
   {at:'#actions', say:'What the plan does, phase by phase, with the reason for each change. Point at one to see it on the map.'},
   {at:'[data-view="grid"]', say:'Compare plans shows every plan side by side: the same map and the same numbers for each, so you can see the trade-offs at a glance.', click:true, act:function(){ Planner.view('grid'); }},
   {at:'#grid .tile[data-key="ladder"]', say:'"Reassign, then build" starts from the reassign-only plan and asks what building is still needed after that. Click any plan to open it on the map.'},

@@ -116,3 +116,7 @@ button:disabled{opacity:.5;cursor:wait}
 #explained{font-size:15px;line-height:1.55;margin-top:10px}
 #explained p{margin:0 0 10px}
 #ages button{flex:1}
+.ftab{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;width:100%}
+.ftab th,.ftab td{padding:2px 4px;text-align:right;border-top:1px solid var(--line)}
+.ftab th{font-weight:600;color:var(--muted);vertical-align:bottom}
+.ftab th:first-child,.ftab td:first-child{text-align:left}
