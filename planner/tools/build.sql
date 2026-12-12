@@ -34,8 +34,11 @@ SELECT part.path[1] n, ST_CollectionExtract(ST_Union_Agg(part.geom), 3) geom
 FROM (SELECT unnest(ST_Dump(c)) part) GROUP BY 1;
 
 CREATE TABLE clean AS SELECT * FROM parts((SELECT ST_CoverageClean(list(geom ORDER BY n)) FROM block));
+-- A tiny block can simplify away: it keeps its unsimplified shape
 CREATE TABLE light AS
-SELECT block.oid, thin.geom FROM parts((SELECT ST_CoverageSimplify(list(geom ORDER BY n), 8) FROM clean)) thin JOIN block USING (n);
+SELECT block.oid, CASE WHEN thin.geom IS NULL OR ST_IsEmpty(thin.geom) THEN clean.geom ELSE thin.geom END geom
+FROM block JOIN clean USING (n)
+LEFT JOIN parts((SELECT ST_CoverageSimplify(list(geom ORDER BY n), 8) FROM clean)) thin USING (n);
 
 CREATE TABLE inside AS SELECT oid, ST_PointOnSurface(geom) pt FROM block;
 CREATE TABLE t2010 AS SELECT GEOID g, utm(geom) geom FROM ST_Read('data/tracts_2050.geojson');

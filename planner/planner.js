@@ -106,6 +106,12 @@ function color(filled){
   return toRgb(a.lab.map(function(v, k){ return v + (b.lab[k] - v) * t; }));
 }
 
+// Outer rings of a block's shape; an empty shape gives none
+function outerRings(g){
+  var polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates || [];
+  return polys.filter(function(p){ return p && p[0] && p[0].length; }).map(function(p){ return p[0]; });
+}
+
 // --- Reading a result ---------------------------------------------------------
 
 var placeAt = {};
@@ -243,13 +249,13 @@ var flagLines = (function(){
     if (a.poor !== b.poor){ out.pov.push(line); }
     if (a.dip !== b.dip){ out.dip.push(line); }
   });
-  // The dashed line is drawn first, with no backing, so the blue one stays visible on top
+  // The blue line first, the dashed one on top of it, with no backing, so both show
   return {
     dip:L.polyline(out.dip, {renderer:canvas, color:'#000', weight:2, dashArray:'6 5', interactive:false}),
     pov:L.polyline(out.pov, {renderer:canvas, color:'#2446c8', weight:3, interactive:false})
   };
 })();
-function drawFlags(){ ['dip', 'pov'].forEach(function(k){ flagLines[k].removeFrom(map); if (state[k]){ flagLines[k].addTo(map); } }); }
+function drawFlags(){ ['pov', 'dip'].forEach(function(k){ flagLines[k].removeFrom(map); if (state[k]){ flagLines[k].addTo(map); } }); }
 drawFlags();
 var nums = L.layerGroup().addTo(map);
 var LABEL_H = 14, LABEL_CH = 7.2;   // a number's height and width per letter, px
@@ -290,8 +296,7 @@ function drawMap(){
   if (state.moves && !state.today && year !== 2026 && plan !== TODAY){
     UNITS.forEach(function(u, i){
       if (u.d[k] > 0 && plan.assign[k][i] !== TODAY.assign[k][i]){
-        var g = u.shape, rings = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
-        rings.forEach(function(poly){ moved.push(poly[0].map(function(q){ return [q[1], q[0]]; })); });
+        outerRings(u.shape).forEach(function(ring){ moved.push(ring.map(function(q){ return [q[1], q[0]]; })); });
       }
     });
   }
@@ -501,9 +506,8 @@ function drawTile(tile, key){
   UNITS.forEach(function(u, i){
     var j = plan.assign[k][i];
     ctx.fillStyle = j >= 0 && u.d[k] > 0 ? color(full[j]) : 'rgba(150,150,150,.3)';
-    var g = u.shape, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
     ctx.beginPath();
-    polys.forEach(function(poly){ poly[0].forEach(function(q, n){ var c = px(q); if (n){ ctx.lineTo(c[0], c[1]); } else { ctx.moveTo(c[0], c[1]); } }); });
+    outerRings(u.shape).forEach(function(ring){ ring.forEach(function(q, n){ var c = px(q); if (n){ ctx.lineTo(c[0], c[1]); } else { ctx.moveTo(c[0], c[1]); } }); });
     ctx.fill();
   });
   if (v.result){
