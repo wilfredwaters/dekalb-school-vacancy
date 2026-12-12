@@ -61,3 +61,11 @@ COPY (
 COPY (
   SELECT a.oid a, b.oid b FROM light a JOIN light b ON a.oid < b.oid AND ST_Intersects(a.geom, b.geom)
   WHERE NOT ST_IsEmpty(ST_CollectionExtract(ST_Intersection(a.geom, b.geom), 2))) TO 'data/out_next.json' (ARRAY true);
+
+-- The superintendent's recommended zones for fall 2029, by block (blocks outside
+-- the six Phase 1 clusters keep today's zones)
+CREATE TABLE supt AS
+SELECT 'es' lv, SCHOOL_ID::BIGINT id, utm(geom) geom FROM ST_Read('data/supt_es.geojson')
+UNION ALL SELECT 'ms', SCHOOL_ID::BIGINT, utm(geom) FROM ST_Read('data/supt_ms.geojson')
+UNION ALL SELECT 'hs', SCHOOL_ID::BIGINT, utm(geom) FROM ST_Read('data/supt_hs.geojson');
+COPY (SELECT i.oid, s.lv, s.id FROM inside i JOIN supt s ON ST_Contains(s.geom, i.pt)) TO 'data/out_supt.json' (ARRAY true);

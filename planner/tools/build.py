@@ -35,6 +35,10 @@ POOR_LINE = 30.3
 # Georgia guidance asks for more, and urban districts build on less.
 SITE_ACRES = {"es": 8, "ms": 15, "hs": 25}
 
+# The recommendation's school codes that are not today's: Montgomery with the
+# Nancy Creek building, and John Lewis converted to Cross Keys MS
+SUPT_CODES = {284277: 284, 1408: 140, 571: 9001}
+
 # Projects already under way (Engagement Session 4, slide 4)
 COMMITTED = {
     176: {"cap": 960, "year": 2027, "note": "Replacement building opens fall 2027"},     # Dresden ES
@@ -189,7 +193,14 @@ if __name__ == "__main__":
     app = (ROOT.parent / "data.js").read_text()
     zones = json.loads(app[app.index("var ZONES = ") + len("var ZONES = "):].split(";\n", 1)[0])
     zone_lines = {lv: [ring for z in zones[lv] for poly in (z["geometry"]["coordinates"] if z["geometry"]["type"] == "MultiPolygon" else [z["geometry"]["coordinates"]]) for ring in poly] for lv in LEVELS}
-    parts = {"YEARS": YEARS, "UNITS": plan_units, "EDGES": edges, "NEXT": near, "ZONE_LINES": zone_lines, "BUILDINGS": buildings(), "SITES": sites()}
+    # Superintendent's recommendation: each block's schools in fall 2029, where they differ from today
+    supt = collections.defaultdict(lambda: [None, None, None])
+    for row in json.loads((DATA / "out_supt.json").read_text()):
+        supt[row["oid"]][LEVELS.index(row["lv"])] = SUPT_CODES.get(row["id"], row["id"])
+    supt_assign = {oid: s for oid, s in supt.items()}
+    print("superintendent: blocks in the recommendation", len(supt_assign))
+
+    parts = {"YEARS": YEARS, "SUPT": supt_assign, "UNITS": plan_units, "EDGES": edges, "NEXT": near, "ZONE_LINES": zone_lines, "BUILDINGS": buildings(), "SITES": sites()}
     text = "\n".join(f"var {k} = {json.dumps(v, separators=(',', ':'))};" for k, v in parts.items())
     (ROOT / "plan-data.js").write_text("// Made by tools/build.py. Don't edit.\n" + text + "\n")
     print("plan-data.js", round(len(text) / 1e6, 1), "MB | units", len(plan_units), "| poor", sum(u["poor"] for u in plan_units))

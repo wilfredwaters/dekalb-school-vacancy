@@ -16,25 +16,40 @@ var PHONE_W = 700;
 var ALL = {convert:true, swap:true, close:true, add:true, build:true};
 var REASSIGN = {convert:true, swap:true};
 
+// The superintendent's recommendation (Engagement Session 4, December 2026): its
+// building changes; its zones are in plan-data.js (SUPT), by block
+var SUPT_PLAN = {changes:[
+  {id:325, use:null, cap:0, type:'close', from:'es', phase:1,
+    why:'The recommendation closes Cary Reynolds Elementary, whose program now uses the Nancy Creek building, and spreads its zone among nearby schools.'},
+  {id:140, use:'ms', cap:1080, type:'convert', from:'es', phase:1,
+    why:'The recommendation converts John Lewis Elementary into a middle school, Cross Keys MS, with 1,080 seats, and moves its elementary students to nearby schools.'},
+  {id:284, use:'es', cap:1056, type:'add', seats:456, phase:1,
+    why:'The recommendation joins Montgomery Elementary with the Nancy Creek building as one school on two campuses, 1,056 seats in all.'}
+]};
+
 var PRESETS = [
   {key:'today', name:'Today', note:'No changes. Today\'s buildings and zones, tested against the students expected each year. The yardstick for every other plan.'},
+  {key:'supt', name:'Superintendent\'s recommendation', note:'The district\'s own plan of December 2026 for the six crowded northern clusters, once fully in place in fall 2029: new zones; Cary Reynolds closes; John Lewis becomes Cross Keys Middle; Montgomery adds the Nancy Creek building. Zones elsewhere stay as today. Priced exactly as drawn, not solved.', s:{fixed:SUPT_PLAN}},
   {key:'reassign', name:'Reassign only', note:'Only the zone lines move: nothing is built and no school closes. A building may switch level, say from elementary to middle, if that helps.', s:{allow:REASSIGN}},
-  {key:'ladder', name:'Reassign, then build', note:'Starts from plan 2, then may also close schools, add seats or build new ones where that lowers the cost further. Shows what building adds once the free fixes are used up.', s:{allow:ALL}, from:'reassign'},
+  {key:'ladder', name:'Reassign, then build', note:'Starts from plan {reassign}, then may also close schools, add seats or build new ones where that lowers the cost further. Shows what building adds once the free fixes are used up.', s:{allow:ALL}, from:'reassign'},
   {key:'all', name:'Everything allowed', note:'Every kind of change is open at once: zone lines, level changes, closures, added seats and new schools, with all sliders at the standard 1×.', s:{allow:ALL}},
-  {key:'open', name:'Keep every school open', note:'Like plan 4, but no school may close.', s:{allow:{convert:true, swap:true, add:true, build:true}}},
-  {key:'calm', name:'Least disruption', note:'Like plan 4, but moving a student or closing a school counts four times as much, so it changes as little as it can.', s:{allow:ALL, knobs:{stability:4}}},
-  {key:'trips', name:'Shortest trips', note:'Like plan 4, but every kilometer of the trip to school counts three times as much.', s:{allow:ALL, knobs:{trips:3}}},
-  {key:'fair', name:'Fairness first', note:'Like plan 4, but long trips from poor areas, and closing the schools that serve them, count three times as much.', s:{allow:ALL, knobs:{equity:3}}},
-  {key:'lean', name:'Lowest running cost', note:'Like plan 4, but empty seats count twice and running buildings 1.5 times as much, so it favors fewer, fuller buildings.', s:{allow:ALL, knobs:{empty:2, running:1.5}}},
-  {key:'feederfree', name:'Feeders ignored', note:'Like plan 2, but classmates moving up to the same next school counts for nothing.', s:{allow:REASSIGN, knobs:{feeder:0}}},
-  {key:'feederstrict', name:'Feeders kept strictly', note:'Like plan 2, but splitting classmates between next schools counts four times as much.', s:{allow:REASSIGN, knobs:{feeder:4}}},
+  {key:'open', name:'Keep every school open', note:'Like plan {all}, but no school may close.', s:{allow:{convert:true, swap:true, add:true, build:true}}},
+  {key:'calm', name:'Least disruption', note:'Like plan {all}, but moving a student or closing a school counts four times as much, so it changes as little as it can.', s:{allow:ALL, knobs:{stability:4}}},
+  {key:'trips', name:'Shortest trips', note:'Like plan {all}, but every kilometer of the trip to school counts three times as much.', s:{allow:ALL, knobs:{trips:3}}},
+  {key:'fair', name:'Fairness first', note:'Like plan {all}, but long trips from poor areas, and closing the schools that serve them, count three times as much.', s:{allow:ALL, knobs:{equity:3}}},
+  {key:'lean', name:'Lowest running cost', note:'Like plan {all}, but empty seats count twice and running buildings 1.5 times as much, so it favors fewer, fuller buildings.', s:{allow:ALL, knobs:{empty:2, running:1.5}}},
+  {key:'feederfree', name:'Feeders ignored', note:'Like plan {reassign}, but classmates moving up to the same next school counts for nothing.', s:{allow:REASSIGN, knobs:{feeder:0}}},
+  {key:'feederstrict', name:'Feeders kept strictly', note:'Like plan {reassign}, but splitting classmates between next schools counts four times as much.', s:{allow:REASSIGN, knobs:{feeder:4}}},
   {key:'mine', name:'My plan', note:'Your own plan: the sliders and switches under “Your settings”. Press “Solve my plan”.'},
   // Not shown as plans: the rest of the feeder trade-off table
   {key:'feederhalf', hidden:true, s:{allow:REASSIGN, knobs:{feeder:0.5}}},
   {key:'feederdouble', hidden:true, s:{allow:REASSIGN, knobs:{feeder:2}}}
 ];
 var SHOWN = PRESETS.filter(function(p){ return !p.hidden; });
-SHOWN.forEach(function(p, i){ p.n = i + 1; p.label = p.n + '. ' + p.name; });   // numbered, so notes can say "like plan 4"
+SHOWN.forEach(function(p, i){ p.n = i + 1; p.label = p.n + '. ' + p.name; });
+var NUMBER = {};
+SHOWN.forEach(function(p){ NUMBER[p.key] = p.n; });
+SHOWN.forEach(function(p){ p.note = p.note.replace(/\{(\w+)\}/g, function(x, k){ return NUMBER[k]; }); });   // numbered, so notes can say "like plan 4"
 var FEEDER_STEPS = [['feederfree', 0], ['feederhalf', 0.5], ['reassign', 1], ['feederdouble', 2], ['feederstrict', 4]];
 
 var KNOBS = [
@@ -663,6 +678,12 @@ var EXPLAIN = {
         'Other schools have lots of empty chairs.',
         'If nothing changes, about ' + fmt(f.overBase) + ' children will not have a real classroom in 2031.'];
     }
+    if (f.key === 'supt'){
+      return ['This is the plan made by the people who run DeKalb\'s schools.',
+        'It moves some of the lines that say which school each home goes to, in the north where schools are too full.',
+        'It closes one school, turns another into a middle school, and gives a crowded school a second building.',
+        fmt(f.overPlan) + ' children would still be over a school\'s room in 2031, instead of ' + fmt(f.overBase) + ' if nothing changed.'];
+    }
     var out = ['Every home on the map belongs to one school. This plan moves some of the lines that say which school that is.',
       'Friends from the same elementary school mostly stay together when they go up to middle school and high school.',
       'Then the full schools get fewer children and the empty schools get more, so ' + (f.overPlan < 50 ? 'every child gets a real classroom instead of a trailer.' : 'far fewer children learn in trailers.'),
@@ -680,6 +701,12 @@ var EXPLAIN = {
       return ['DeKalb\'s schools have about ' + fmt(b.seats[0] + b.seats[1] + b.seats[2]) + ' seats for about ' + fmt(b.students[0] + b.students[1] + b.students[2]) + ' students in 2031, so they are ' + full(b) + ' full overall. The problem is that the empty seats and the students are in different places.',
         'If the zones stay as they are, about ' + fmt(f.overBase) + ' students will be over their school\'s capacity in 2031, mostly in the north. That means temporary classrooms.',
         'Ashford Park Elementary shows how this happens: about ' + fmt(f.apBase) + ' students would be zoned for a building with 480 seats, while schools a couple of miles away are three-quarters full.'];
+    }
+    if (f.key === 'supt'){
+      return ['This is the district\'s own plan, the superintendent\'s recommendation of December 2026. It covers the six crowded northern clusters; zones elsewhere stay as they are. The planner does not change it, only prices it the same way as every other plan.',
+        'It cuts the students over capacity in 2031 from ' + fmt(f.overBase) + ' to ' + fmt(f.overPlan) + ', and ' + fmt(f.p.moved) + ' students change school. Classmates stay together: ' + f.p.splits[0] + ' elementary and ' + f.p.splits[1] + ' middle schools send students to more than one next school (' + f.b.splits[0] + ' and ' + f.b.splits[1] + ' today).',
+        'Ashford Park Elementary, 480 seats, goes from about ' + fmt(f.apBase) + ' students to ' + fmt(f.apPlan) + '.',
+        'Building changes: Cary Reynolds closes, John Lewis becomes Cross Keys Middle, and Montgomery joins with the Nancy Creek building. The new Sequoyah High opens in 2029. Compare it with plan ' + NUMBER.reassign + ', which only moves zone lines.'];
     }
     var out = ['The planner gives every effect a price in dollars a year: trips, crowding, empty seats, running buildings, building new ones, and moving students. Then it searches for the plan with the lowest total.',
       'This plan ("' + f.name + '") cuts the students over capacity in 2031 from ' + fmt(f.overBase) + ' to ' + fmt(f.overPlan) + '. ' + fmt(f.p.moved) + ' students (' + per100(f.movedShare) + '%) change school to make that happen.',
@@ -703,10 +730,12 @@ var EXPLAIN = {
     var out = ['Objective: minimize the yearly cost of trips, crowding, empty seats, running and repairing buildings, construction (over 30 years), disruption and split zones, with extra weight for poor areas. Against doing nothing, this plan ' + diff('total') + ' a year: crowding ' + diff('crowding') + ', trips ' + diff('trips') + ', running buildings ' + diff('running') + ', and disruption ' + diff('disruption') + '.',
       'Student-years over capacity, 2027-2046: ' + fmt(f.b.portableYears) + ' if nothing changes, ' + fmt(f.p.portableYears) + ' under this plan. Students who change school: ' + fmt(f.p.moved) + ' (' + per100(f.movedShare) + '%). Schools open: ' + f.p.schools + '.',
       'Feeder patterns are priced at $1,600 a year per student who moves up a level without most classmates. Schools sending at least 10% of their students to a second school: ' + f.p.splits[0] + ' elementary and ' + f.p.splits[1] + ' middle (today ' + f.b.splits[0] + ' and ' + f.b.splits[1] + '). With no feeder cost, rezoning splits 33 elementary schools; at four times the cost, crowding starts to come back. Feeders and crowding trade against each other.'];
-    if (f.key === 'reassign' || (!f.count.close.length && !f.count.add.length && !f.count.new.length)){
+    if (f.key === 'supt'){
+      out.push('This plan was drawn by district staff, not by the solver: the planner prices it as drawn. Its zones cover the six Phase 1 clusters only, so crowding elsewhere is left as it is. Staff weighed things the planner cannot see, such as drive times, programs and neighborhoods.');
+    } else if (f.key === 'reassign' || (!f.count.close.length && !f.count.add.length && !f.count.new.length)){
       out.push('The key result: with no construction and no closures, redrawing zones alone removes nearly all crowding under the ' + $('scenario').value + ' growth assumption. Level changes and swaps were allowed but never paid off, because nearby spare seats at the right level already exist. The real cost is disruption.');
     }
-    if (f.count.close.length){ out.push('Closures (' + f.count.close.length + ') follow from pricing a building at about $1 million a year plus repairs and fitness for teaching, against $600,000 a year of neighborhood loss and longer trips. If you value neighborhood schools more, raise "Disruption" and the closures fall away.'); }
+    if (f.count.close.length && f.key !== 'supt'){ out.push('Closures (' + f.count.close.length + ') follow from pricing a building at about $1 million a year plus repairs and fitness for teaching, against $600,000 a year of neighborhood loss and longer trips. If you value neighborhood schools more, raise "Disruption" and the closures fall away.'); }
     out.push('What you have to believe: the district\'s 2024 counts by planning unit, shared among census blocks by area and rescaled to October 2026, show where students live; ARC\'s tract forecasts are right about where growth goes; and the dollar weights reflect your values. Not modeled: walk zones, bus routes, programs and special education. Treat it as a way to see trade-offs, not as a finished plan.');
     return out;
   }

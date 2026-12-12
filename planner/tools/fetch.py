@@ -23,6 +23,10 @@ LAYERS = {
     "condition": (f"{DISTRICT}/Facility_Points/FeatureServer/1", "1=1"),
     # Land the district owns, built on or vacant
     "sites": (f"{DISTRICT}/Facility_Sites/FeatureServer/0", "1=1"),
+    # The superintendent's recommendation, December 2026: zones once fully in place, fall 2029
+    "supt_es": (f"{DISTRICT}/Session4Locator/FeatureServer/6", "1=1"),
+    "supt_ms": (f"{DISTRICT}/Session4Locator/FeatureServer/3", "1=1"),
+    "supt_hs": (f"{DISTRICT}/Session4Locator/FeatureServer/0", "1=1"),
     "tracts_2050": (f"{ARC}/ARC_Forecasts_S17_2050/FeatureServer/0", "County='DeKalb'"),
 }
 

@@ -2,7 +2,7 @@
 // Message in: {id, settings}. Messages out: {id, round, total} while solving, then {id, result}.
 importScripts('plan-data.js', 'solver.js');
 
-var model = new Solver.Model({YEARS:YEARS, UNITS:UNITS, NEXT:NEXT, BUILDINGS:BUILDINGS, SITES:SITES});
+var model = new Solver.Model({YEARS:YEARS, UNITS:UNITS, NEXT:NEXT, BUILDINGS:BUILDINGS, SITES:SITES, SUPT:SUPT});
 
 onmessage = function(e){
   var id = e.data.id;

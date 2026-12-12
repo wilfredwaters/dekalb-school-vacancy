@@ -85,6 +85,7 @@ function Model(data){
   var m = this;
   // Units with no students stay in: they keep zones whole
   m.units = data.UNITS;
+  m.supt = data.SUPT || {};
   m.years = data.YEARS.slice(1);
   m.places = data.BUILDINGS.map(function(b){ return Object.assign({kind:'building'}, b); })
     .concat(data.SITES.map(function(s){ return Object.assign({kind:'site', l:null, zoned:1, cap:0, enr:0, fca:1, esa:1, port:0}, s); }));
@@ -497,6 +498,8 @@ function solve(m, settings, progress){
   base.frozen = true;      // the baseline keeps today's zones
   evaluate(m, ctx, base);
 
+  if (settings.fixed){ return price(m, ctx, base, settings); }
+
   var plan = settings.from ? restore(m, settings.from) : startPlan(m, ctx, false);
   ctx.passes = FINAL_PASSES;
   evaluate(m, ctx, plan);
@@ -721,7 +724,7 @@ function report(m, ctx, base, plan){
   plan.action.forEach(function(a, j){
     if (!a){ return; }
     actions.push({id:m.places[j].id, name:m.places[j].n, type:a.type, from:a.from || null, to:a.to || plan.use[j], seats:a.seats || plan.cap[j],
-      phase:phase(m, plan, j), why:why(m, plan, j)});
+      phase:plan.action[j].phase || phase(m, plan, j), why:plan.action[j].why || why(m, plan, j)});
   });
   actions.sort(function(a, b){ return a.phase - b.phase || a.type.localeCompare(b.type) || a.name.localeCompare(b.name); });
 
@@ -736,6 +739,29 @@ function report(m, ctx, base, plan){
   }
   return {base:summary(base), plan:summary(plan), actions:actions, unitIds:m.units.map(function(u){ return u.id; }),
     placeIds:m.places.map(function(p){ return p.id; }), f:ctx.f};
+}
+
+// A plan drawn by someone else, such as the superintendent's recommendation:
+// priced exactly as drawn, nothing solved. Its zones are each block's schools in
+// the model's data (SUPT); its building changes come with the settings.
+function price(m, ctx, base, settings){
+  var plan = startPlan(m, ctx, false);
+  settings.fixed.changes.forEach(function(c){
+    var j = m.index[c.id];
+    plan.use[j] = c.use; plan.cap[j] = c.cap;
+    plan.action[j] = {type:c.type, from:c.from || null, to:c.use, seats:c.seats, phase:c.phase, why:c.why};
+  });
+  m.units.forEach(function(u, i){
+    var s = m.supt[u.id];
+    if (!s){ return; }
+    s.forEach(function(id, k){ if (id != null && id in m.index){ plan.assign[k][i] = m.index[id]; } });
+  });
+  plan.frozen = true;
+  evaluate(m, ctx, plan);
+  var standard = prepare(m, {scenario:settings.scenario, committed:settings.committed, allow:{}, knobs:{}});
+  base.standard = score(m, standard, base, base.loads);
+  plan.standard = score(m, standard, plan, plan.loads);
+  return report(m, ctx, base, plan);
 }
 
 // A plan from an earlier report, to build on (the second step of the ladder)
