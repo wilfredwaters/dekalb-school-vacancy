@@ -113,3 +113,5 @@ path.sch{transition:fill .35s,stroke-opacity .35s}
   button{background:#26272b;border-color:#555}
   #levels button[aria-pressed="true"]{background:#e8e8ea;color:#17181b}
 }
+
+#plannerLink{font:600 13px sans-serif;color:inherit;margin-left:8px}

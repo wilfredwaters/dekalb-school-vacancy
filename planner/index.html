@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeKalb School Planner</title>
+<meta name="description" content="Try your own plan for DeKalb County's school buildings and zones, 2026 to 2046, and compare it with others.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="planner.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="../locate.js"></script>
+<script src="../dock.js"></script>
+<script src="plan-data.js"></script>
+<script src="solver.js"></script>
+</head>
+<body>
+<div id="map"></div>
+<div id="grid" hidden></div>
+<button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
+<div id="sheet">
+
+<div id="title">
+  <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/">&larr; Other ESJ Apps</a>
+  <a class="esj" href="../">&larr; DeKalb's Empty Seats</a>
+  <h1>DeKalb School Planner</h1>
+  <p class="sub">Redraw every zone and decide what each school building is for, 2026 to 2046. Set what matters to you, solve, and compare plans side by side. A model, not the district's plan.</p>
+
+  <div class="row" role="group" aria-label="View">
+    <button data-view="map" aria-pressed="true">Map</button><button data-view="grid" aria-pressed="false">Compare plans</button>
+  </div>
+
+  <div class="row"><button id="tourBtn">Take the tour</button><button id="explainBtn">Explain this plan</button></div>
+
+  <h2>Plan</h2>
+  <select id="pick" aria-label="Plan to show"></select>
+  <div id="verdict"></div>
+  <div id="solving" class="note" aria-live="polite"></div>
+
+  <h2>Students</h2>
+  <div class="row" id="levels" role="group" aria-label="Level">
+    <button data-level="0">Elementary</button><button data-level="1">Middle</button><button data-level="2">High</button>
+  </div>
+  <label class="tick"><input type="checkbox" id="today"> Show today's zones instead</label>
+  <label class="tick"><input type="checkbox" id="moves" checked> Outline areas that change school</label>
+
+  <h2>Your settings</h2>
+  <p class="note">Every cost is in dollars a year, so the sliders trade like for like. 1&times; is the default.</p>
+  <div id="knobs"></div>
+  <div id="allow"></div>
+  <label class="field">Children per resident
+    <select id="scenario">
+      <option value="low">keep falling (low)</option>
+      <option value="central" selected>fall, then level off by 2036 (central)</option>
+      <option value="high">stay as now (high)</option>
+    </select>
+  </label>
+  <div class="row"><button id="run" class="go">Solve my plan</button><button id="share">Copy link</button></div>
+  <div id="status" aria-live="polite"></div>
+
+  <h2>What the plan does</h2>
+  <div id="actions"></div>
+  <p><button id="aboutBtn">How it works, sources and limits</button></p>
+</div>
+
+<div id="info">
+  <div class="ihd"><b>Details</b><button id="infoBtn" type="button">Hide</button></div>
+  <div id="detail" aria-live="polite"></div>
+</div>
+
+<div id="panel">
+  <div id="row">
+    <span id="yrs" role="group" aria-label="Year"></span>
+    <span id="headline"></span>
+  </div>
+  <table id="kpi"></table>
+</div>
+
+</div>
+
+<div id="explain" class="dialog" role="dialog" aria-modal="true" aria-label="This plan, explained"><div class="box">
+  <h2>This plan, explained</h2>
+  <div class="row" id="ages" role="group" aria-label="Reading level">
+    <button data-age="6">For a 6-year-old</button><button data-age="12">For a 12-year-old</button><button data-age="18">For an 18-year-old</button>
+  </div>
+  <div id="explained"></div>
+  <p><button id="closeExplain">Close</button></p>
+</div></div>
+
+<div id="about" role="dialog" aria-modal="true" aria-label="How the planner works"><div class="box">
+  <h2>How the planner works</h2>
+  <p>DeKalb County School District (DCSD) is redrawing zones and weighing closures. Families get static maps of the district's options. This planner lets anyone ask the question the other way round: given where children live now and are likely to live by 2046, and the buildings the district owns, what would a good plan look like, by your own measure?</p>
+
+  <h3>What it decides</h3>
+  <ul>
+    <li><b>Zones:</b> which elementary, middle and high school serves each of 3,262 planning units, the small areas the district uses to draw zones.</li>
+    <li><b>Buildings:</b> each zoned school can stay as it is, close, change level (an elementary building can become a high school), swap levels with a neighbor, or gain permanent seats. A new school can go on district land that is vacant.</li>
+    <li>Magnet, theme and charter schools stay as they are.</li>
+  </ul>
+
+  <h3>How it decides</h3>
+  <p>Every effect is priced in dollars a year, so they can be weighed against each other. Your sliders multiply these defaults:</p>
+  <table class="costs">
+    <tr><td>Trips</td><td>$250 per student per km of the trip to school (bus and family time), road distance taken as 1.3 &times; straight-line</td></tr>
+    <tr><td>Temporary classrooms</td><td>$3,000 per student over capacity, rising with how far over: 20% over costs twice as much a student. Using the last 10% of seats costs $2,000 a student: no room to grow or run programs.</td></tr>
+    <tr><td>Empty seats</td><td>$600 per empty seat below 90% full: heat, light and upkeep</td></tr>
+    <tr><td>Running buildings</td><td>$1 million per open school, plus repair and fitness for teaching: $3,000 per seat &times; (1 &minus; condition score) and $2,000 per seat &times; (1 &minus; educational adequacy score), from the district's 2025 assessments</td></tr>
+    <tr><td>Building</td><td>New seats $60,000 (elementary), $70,000 (middle), $80,000 (high); added seats $45,000; converting a building $20,000 a seat; spread over 30 years</td></tr>
+    <tr><td>Disruption</td><td>$1,000 per student who changes school, spread over 20 years; $600,000 a year for each school closed: a neighborhood loses its school</td></tr>
+    <tr><td>Feeder patterns</td><td>$1,600 a year for each student who moves up a level without most of their classmates: an elementary school should send its students on to one middle school, and a middle school to one high school</td></tr>
+    <tr><td>Whole zones</td><td>$3,000 a year for each pair of neighboring areas sent to different schools, so zones stay in one piece</td></tr>
+    <tr><td>Fairness</td><td>Trips from poor areas count 1.5 &times;; closing a school that mostly serves poor areas costs $500,000 more a year</td></tr>
+  </table>
+  <p>The solver starts from today's buildings and zones. It moves areas between schools while that lowers the total. Then it tries the most promising building changes, keeps the best, redraws the zones, and repeats until no change helps. Plans are tested against students in 2031, 2036 and 2046, so a plan that only works this year scores badly.</p>
+  <p><b>Phases.</b> Zone changes, level changes and closures into seats that already exist come first (2027&ndash;2031). New buildings take about four years, so they, and closures that need them, come second. Changes first needed by 2046 come last.</p>
+
+  <h3>The lesson from Ashford Park</h3>
+  <p>Ashford Park Elementary is 77% over capacity in October 2026. 945 children who attend district schools live in its zone; only 3% of its students come from elsewhere. Its 1955 building has held about 480 seats for 50 years while enrollment rose from 377 in 2005 to 849, and 16 portable classrooms took the rest. Three schools nearby, John Lewis, Montclair and Woodward, are 72&ndash;75% full. The district's forecast for 2026 was 865, close to what happened. It was not a forecasting failure: the zone was not redrawn while the gap grew for 15 years.</p>
+  <p>So the planner: counts children where they live, not where they enroll; never counts portables as capacity; makes crowding cost more the worse it gets; tests every plan against 20 years, not one; and prices doing nothing, so the cost of delay is visible.</p>
+
+  <h3>Students and growth</h3>
+  <ul>
+    <li>Students by planning unit: the district's 2024 resident attendee counts, rescaled so each zone matches its October 2026 total, then raised by the share who attend another zoned school (11%, 8%, 11% by level), so totals match October 2026 enrollment at zoned schools: 35,585 elementary, 15,735 middle, 23,116 high.</li>
+    <li>Growth by area: the Atlanta Regional Commission's Series 17 population forecasts by census tract for 2030, 2040 and 2050, read between years.</li>
+    <li>Children per resident: DCSD students per DeKalb resident fell about 2.1% a year from 2016 to 2026. <i>Low</i> keeps that fall to 2036 and halves it after; <i>central</i> lets it fade to zero by 2036; <i>high</i> holds today's rate.</li>
+    <li>Projects already under way stay in: Dresden's replacement (960 seats, 2027), Sequoyah Middle's renovation (1,240 seats, 2027) and the new Sequoyah High (1,705 seats, 2029). The baseline, "Today", has none of them.</li>
+  </ul>
+
+  <h3>Limits</h3>
+  <ul>
+    <li>A first version, built in a day. It finds good plans, not the best possible one.</li>
+    <li>Feeder patterns are priced, not required. A school counts as split when at least 10% of its students go on to a second school. Today 10 elementary and 1 middle school are split this way.</li>
+    <li>Distances are straight lines with a detour factor, not routes or drive times. Walk zones, bus routes, programs, special education and school culture are not modeled.</li>
+    <li>Zone pieces: the planning units leave gaps for roads, parks and land with no homes, so even today's zones count as several pieces each. The planner reports pieces against today's.</li>
+    <li>Converting levels: the seats a building gives at another level are assumed (elementary to middle 1.0&times;, elementary to high 0.8&times;, middle to high 0.85&times;). New schools: 750, 1,100 or 1,600 seats, on vacant district land of at least 8, 15 or 25 acres.</li>
+    <li>Race is not used. The Supreme Court limited student assignment by race in 2007 (<i>Parents Involved v. Seattle</i>). The fairness setting uses poverty.</li>
+    <li>Dollar figures are rough public-sector estimates, chosen to make trade-offs comparable, not a budget.</li>
+  </ul>
+
+  <h3>Sources</h3>
+  <ul>
+    <li>DCSD planning department, ArcGIS Online: <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Resident_Attendees_2024/FeatureServer" target="_blank" rel="noopener">resident attendees by planning unit, 2024</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Points/FeatureServer" target="_blank" rel="noopener">facility condition and adequacy, 2025</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Sites/FeatureServer" target="_blank" rel="noopener">district sites</a>, zones and schools.</li>
+    <li>DCSD, <a href="https://www.dekalbschoolsga.org/fs/resource-manager/view/d3e27430-bf92-4c8a-8127-b7cc13dc7260" target="_blank" rel="noopener">School Enrollment and Capacity Report</a> and <a href="https://www.dekalbschoolsga.org/fs/resource-manager/view/4a26b3e7-d3d6-4504-bc66-60564a36abf8" target="_blank" rel="noopener">Students by Area of Residence</a>, October 2026; <a href="https://www.dekalbschoolsga.org/divisions/access-and-opportunity/sap/engagement-session-4" target="_blank" rel="noopener">Engagement Session 4</a>, December 2026.</li>
+    <li>Atlanta Regional Commission, <a href="https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services/ARC_Forecasts_S17_2050/FeatureServer" target="_blank" rel="noopener">Series 17 forecasts to 2050</a>.</li>
+    <li>CDC/ATSDR Social Vulnerability Index 2022, for poverty.</li>
+  </ul>
+  <p>By Wil Waters. Not a product of the school district. Code: <a href="https://github.com/wilfredwaters/dekalb-school-vacancy" target="_blank" rel="noopener">github.com/wilfredwaters/dekalb-school-vacancy</a>.</p>
+  <p><button id="closeAbout">Close</button></p>
+</div></div>
+
+<script src="planner.js"></script>
+<script src="tour.js"></script>
+<script src="../grab.js"></script>
+</body>
+</html>

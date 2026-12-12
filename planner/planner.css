@@ -1,0 +1,118 @@
+/* Phone drag bar: hidden on desktop, where the sheet adds no box. */
+#grab{display:none}
+#sheet{display:contents}
+:root{--bg:#fff;--fg:#1d1d1f;--muted:#5f6368;--line:#d0d0d0;--panel:rgba(255,255,255,.97);--go:#1f5f8b}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
+#map,#grid{position:absolute;top:0;left:0;right:0;bottom:170px}
+#grid{overflow:auto;background:var(--bg);padding:12px;box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start}
+#grid[hidden]{display:none}
+/* The grid takes the map's place between the docked panels */
+@media (min-width:701px){#grid{left:var(--dock-left-at,0);right:var(--dock-right-at,0)}}
+button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:wait}
+
+/* Left panel */
+#title{background:var(--panel);padding:10px 14px 20px;box-sizing:border-box}
+#title h1{font:700 19px/1.2 Georgia,serif;margin:4px 0}
+#title h2{font:600 11px sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 5px}
+#title .sub{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.esj{display:block;font:600 12px/1.5 -apple-system,"Segoe UI",Arial,sans-serif;color:inherit;opacity:.8}
+.row{display:flex;gap:4px;flex-wrap:wrap}
+.row button{flex:1}
+#pick{width:100%}
+.note{font-size:11.5px;color:var(--muted);margin:2px 0 6px}
+.tick{display:flex;gap:6px;align-items:center;font-size:13px;margin:5px 0;cursor:pointer}
+.field{display:block;font-size:12.5px;margin:8px 0}
+.field select{display:block;width:100%;margin-top:3px}
+.knob{display:grid;grid-template-columns:1fr 46px;gap:0 6px;align-items:center;font-size:12.5px;margin:4px 0}
+.knob input{grid-column:1 / -1;width:100%;margin:0}
+.knob b{text-align:right;font-variant-numeric:tabular-nums}
+.knob small{grid-column:1 / -1;color:var(--muted);font-size:11px}
+#allow label{display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}
+#status{font-size:12px;color:var(--muted);margin-top:6px;min-height:1.4em}
+#verdict{font-size:12.5px;margin-top:6px;line-height:1.4}
+#verdict b{font-variant-numeric:tabular-nums}
+#actions{font-size:12.5px}
+#actions h3{font:600 12px sans-serif;margin:10px 0 4px}
+#actions .act{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:4px 5px;background:transparent;font:12.5px/1.35 -apple-system,"Segoe UI",Arial,sans-serif;color:var(--fg)}
+#actions .act:hover,#actions .act:focus{background:rgba(128,128,128,.16);outline:none}
+#actions .act span{color:var(--muted)}
+.tag{display:inline-block;min-width:16px;text-align:center;font:700 11px/16px sans-serif;border-radius:3px;color:#fff;margin-right:4px}
+.tag.close{background:#555}.tag.convert{background:#7b3294}.tag.add{background:#1f5f8b}.tag.new{background:#00875a}
+
+/* Right panel: details follow the pointer */
+#info{background:var(--panel);padding:10px 14px 16px;box-sizing:border-box;font-size:13px}
+#info .ihd{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px}
+#infoBtn{display:none}
+#detail h2{font:700 17px/1.2 Georgia,serif;margin:0 0 2px}
+#detail .big{font:700 20px/1.2 Georgia,serif;margin:8px 0 4px}
+#detail .lbl{color:var(--muted)}
+#detail div{margin-top:7px}
+#detail table{border-collapse:collapse;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums}
+#detail td,#detail th{padding:2px 6px 2px 0;text-align:right}
+#detail td:first-child,#detail th:first-child{text-align:left}
+
+/* Bottom: year and the numbers */
+#panel{position:absolute;left:0;right:0;bottom:0;height:170px;background:var(--panel);border-top:1px solid var(--line);padding:6px 16px;box-sizing:border-box;overflow:auto}
+#row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#yrs{display:flex;gap:4px}
+#headline{font-size:13px}
+#kpi{border-collapse:collapse;font-size:12.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+#kpi th,#kpi td{padding:2px 10px 2px 0;text-align:right;white-space:nowrap}
+#kpi th:first-child,#kpi td:first-child{text-align:left}
+#kpi .now{color:var(--muted)}
+
+/* Compare plans */
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);cursor:pointer;font-size:12px;text-align:left;color:var(--fg)}
+.tile:hover,.tile:focus{border-color:var(--fg);outline:none}
+.tile.on{border:2px solid var(--fg);padding:7px}
+.tile h3{font:700 14px/1.2 Georgia,serif;margin:0 0 2px}
+.tile p{margin:0 0 4px;color:var(--muted);min-height:2.7em}
+.tile canvas{width:100%;aspect-ratio:1;display:block;background:#f3f3f1;border-radius:4px}
+.tile table{width:100%;border-collapse:collapse;margin-top:5px;font-variant-numeric:tabular-nums}
+.tile td{padding:1px 0}
+.tile td+td{text-align:right}
+.tile .wait{color:var(--muted);padding:40px 0;text-align:center}
+
+/* Map marks */
+.badge{pointer-events:none;font:700 11px/16px sans-serif;color:#fff;text-align:center;border-radius:3px;white-space:nowrap}
+.badge div{position:absolute;transform:translate(-50%,-50%);padding:0 3px;border-radius:3px}
+#map path:focus{outline:none}
+
+#about,.dialog{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
+#about .box,.dialog .box{background:var(--bg);max-width:720px;max-height:85vh;overflow:auto;border-radius:10px;padding:18px 22px;box-shadow:0 4px 24px rgba(0,0,0,.3)}
+#about h2,.dialog h2{font:700 20px Georgia,serif;margin:0 0 8px}
+#about h3{font-size:15px;margin:16px 0 4px}
+#about .costs{border-collapse:collapse;font-size:13px}
+#about .costs td{border-top:1px solid var(--line);padding:4px 8px 4px 0;vertical-align:top}
+#about .costs td:first-child{font-weight:600;white-space:nowrap}
+
+/* Phone: map on top, drag bar, everything else scrolls underneath. */
+@media (max-width:700px){
+  :root{--mapH:45svh}
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100svh}
+  #map,#grid{position:relative;bottom:auto;flex:none;height:var(--mapH)}
+  #grab{display:flex;flex:none;justify-content:center;align-items:center;min-height:36px;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);touch-action:none;cursor:row-resize}
+  #grab span{width:40px;height:5px;border-radius:3px;background:#9a9aa2}
+  #sheet{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;background:var(--bg)}
+  #sheet>*{flex-shrink:0}
+  #panel{position:relative;height:auto;order:1;border-top:0}
+  #info{order:2;border-top:1px solid var(--line)}
+  #info .ihd{display:flex;justify-content:space-between;align-items:center}
+  #infoBtn{display:block;min-height:36px}
+  .no-right #detail{display:none}
+  #title{order:3;border-top:1px solid var(--line)}
+  #kpi .now{display:none} /* no room for the baseline beside each number */
+  button,select{min-height:36px}
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#17181b;--fg:#e8e8ea;--muted:#a0a3a8;--line:#3a3b40;--panel:rgba(23,24,27,.97)}
+  .tile canvas{background:#24252a}
+}
+
+#explained{font-size:15px;line-height:1.55;margin-top:10px}
+#explained p{margin:0 0 10px}
+#ages button{flex:1}
