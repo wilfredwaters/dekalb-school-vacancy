@@ -20,6 +20,9 @@
 <div id="title">
   <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/">&larr; Other ESJ Apps</a>
   <h1>DeKalb's Empty Seats</h1>
+  <div class="modes" role="group" aria-label="Mode">
+    <button aria-pressed="true">Today and history</button><button data-mode="plan">Plan to 2046</button>
+  </div>
   <p class="sub">In 1970 DeKalb County's public schools held three students for every two seats. Today one seat in four is empty, while some schools are still overfull. Press Play to watch it change.</p>
   <div id="levels" role="group" aria-label="School level">
     <button data-level="es">Elementary</button><button data-level="ms">Middle</button><button data-level="hs">High</button><button data-level="all">All</button>
@@ -44,7 +47,7 @@
     <div class="lay"><label><input type="checkbox" data-layer="cha"><i class="sw cha"></i><span>Charter schools (no capacity published)</span></label></div>
   </div>
   <p class="note" id="when"></p>
-  <button id="aboutBtn">About and sources</button> <a id="plannerLink" href="planner/">Try your own plan &rarr;</a>
+  <button id="aboutBtn">About and sources</button> <button id="tourBtn">Take the tour</button>
   <div id="find">
     <input id="search" type="search" placeholder="Find a school" aria-label="Find a school, any level" autocomplete="off" spellcheck="false">
     <div id="sorts" role="group" aria-label="Sort the list">
@@ -111,7 +114,12 @@
   <p><button id="closeAbout">Close</button></p>
 </div></div>
 
+<iframe id="planFrame" title="DeKalb school planner" hidden></iframe>
+
 <script src="app.js"></script>
+<script src="modes.js"></script>
+<script src="tour.js"></script>
+<script src="tour-steps.js"></script>
 <script src="grab.js"></script>
 </body>
 </html>

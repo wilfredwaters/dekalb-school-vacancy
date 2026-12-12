@@ -114,4 +114,15 @@ path.sch{transition:fill .35s,stroke-opacity .35s}
   #levels button[aria-pressed="true"]{background:#e8e8ea;color:#17181b}
 }
 
-#plannerLink{font:600 13px sans-serif;color:inherit;margin-left:8px}
+
+/* Two modes: today and history here, planning in the planner's own page, shown full screen */
+.modes{display:flex;margin:4px 0 10px}
+.modes button{flex:1;border-radius:0;margin-left:-1px;padding:6px 4px;font-size:12.5px;min-height:32px}
+.modes button:first-child{border-radius:6px 0 0 6px;margin:0}
+.modes button:last-child{border-radius:0 6px 6px 0}
+.modes button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#planFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4000;background:var(--bg)}
+#planFrame[hidden]{display:none}
+
+/* Planning mode stands out */
+.modes [data-mode="plan"]{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}

@@ -120,3 +120,11 @@ button:disabled{opacity:.5;cursor:wait}
 .ftab th,.ftab td{padding:2px 4px;text-align:right;border-top:1px solid var(--line)}
 .ftab th{font-weight:600;color:var(--muted);vertical-align:bottom}
 .ftab th:first-child,.ftab td:first-child{text-align:left}
+.modes{display:flex;margin:4px 0 10px}
+.modes button{flex:1;border-radius:0;margin-left:-1px;padding:6px 4px;font-size:12.5px;min-height:32px}
+.modes button:first-child{border-radius:6px 0 0 6px;margin:0}
+.modes button:last-child{border-radius:0 6px 6px 0}
+.what{font-size:12.5px;margin:6px 0 4px;padding:6px 8px;border-left:3px solid var(--go);background:rgba(31,95,139,.08)}
+#explainBtn{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
+/* Planning mode stands out */
+.modes button:last-child{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}

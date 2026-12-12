@@ -21,8 +21,10 @@
 
 <div id="title">
   <a class="esj" href="https://wilfredwaters.github.io/gis-for-equity/">&larr; Other ESJ Apps</a>
-  <a class="esj" href="../">&larr; DeKalb's Empty Seats</a>
-  <h1>DeKalb School Planner</h1>
+  <h1>DeKalb's Empty Seats</h1>
+  <div class="modes" role="group" aria-label="Mode">
+    <button data-mode="today">Today and history</button><button aria-pressed="true">Plan to 2046</button>
+  </div>
   <p class="sub">Redraw every zone and decide what each school building is for, 2026 to 2046. Set what matters to you, solve, and compare plans side by side. A model, not the district's plan.</p>
 
   <div class="row" role="group" aria-label="View">
@@ -33,6 +35,7 @@
 
   <h2>Plan</h2>
   <select id="pick" aria-label="Plan to show"></select>
+  <p id="planNote" class="what"></p>
   <div id="verdict"></div>
   <div id="solving" class="note" aria-live="polite"></div>
 
@@ -44,7 +47,7 @@
   <label class="tick"><input type="checkbox" id="moves" checked> Outline areas that change school</label>
 
   <h2>Your settings</h2>
-  <p class="note">Every cost is in dollars a year, so the sliders trade like for like. 1&times; is the default.</p>
+  <p class="note">Every cost is in dollars a year, so the sliders trade like for like. 1&times; is the default. Picking a plan sets these to its settings; change them and press &ldquo;Solve my plan&rdquo; to make your own.</p>
   <div id="knobs"></div>
   <div id="allow"></div>
   <label class="field">Children per resident
@@ -113,6 +116,7 @@
     <tr><td>Whole zones</td><td>$3,000 a year for each pair of neighboring areas sent to different schools, so zones stay in one piece</td></tr>
     <tr><td>Fairness</td><td>Trips from poor areas count 1.5 &times;; closing a school that mostly serves poor areas costs $500,000 more a year</td></tr>
   </table>
+  <p><b>One yardstick.</b> Your sliders steer the search. To compare plans fairly, every plan, and doing nothing, is also priced at the standard figures above (all sliders at 1&times;). The costs shown are those.</p>
   <p>The solver starts from today's buildings and zones. It moves areas between schools while that lowers the total. Then it tries the most promising building changes, keeps the best, redraws the zones, and repeats until no change helps. Plans are tested against students in 2031, 2036 and 2046, so a plan that only works this year scores badly.</p>
   <p><b>Phases.</b> Zone changes, level changes and closures into seats that already exist come first (2027&ndash;2031). New buildings take about four years, so they, and closures that need them, come second. Changes first needed by 2046 come last.</p>
 
@@ -151,7 +155,8 @@
 </div></div>
 
 <script src="planner.js"></script>
-<script src="tour.js"></script>
+<script src="../tour.js"></script>
+<script src="tour-steps.js"></script>
 <script src="../grab.js"></script>
 </body>
 </html>

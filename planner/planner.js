@@ -17,23 +17,24 @@ var ALL = {convert:true, swap:true, close:true, add:true, build:true};
 var REASSIGN = {convert:true, swap:true};
 
 var PRESETS = [
-  {key:'today', name:'Today', note:'Today\'s buildings and zones, with the students expected each year. Nothing changes.'},
-  {key:'reassign', name:'Reassign only', note:'Nothing built or demolished. Zones change; buildings may change level or swap levels.', s:{allow:REASSIGN}},
-  {key:'ladder', name:'Reassign, then build', note:'Starts from "Reassign only", then may close schools, add seats or build.', s:{allow:ALL}, from:'reassign'},
-  {key:'all', name:'Everything allowed', note:'Default weights, every change allowed at once.', s:{allow:ALL}},
-  {key:'open', name:'Keep every school open', note:'No closures. Everything else allowed.', s:{allow:{convert:true, swap:true, add:true, build:true}}},
-  {key:'calm', name:'Least disruption', note:'Moving a student or closing a school counts four times as much.', s:{allow:ALL, knobs:{stability:4}}},
-  {key:'trips', name:'Shortest trips', note:'Trips count three times as much.', s:{allow:ALL, knobs:{trips:3}}},
-  {key:'fair', name:'Fairness first', note:'Trips from poor areas and closures that hit them count three times as much.', s:{allow:ALL, knobs:{equity:3}}},
-  {key:'lean', name:'Lowest running cost', note:'Empty seats count twice, running buildings 1.5 times.', s:{allow:ALL, knobs:{empty:2, running:1.5}}},
-  {key:'feederfree', name:'Feeders ignored', note:'Reassign only, with no value on classmates moving up together.', s:{allow:REASSIGN, knobs:{feeder:0}}},
-  {key:'feederstrict', name:'Feeders kept strictly', note:'Reassign only, with feeder splits counting four times as much.', s:{allow:REASSIGN, knobs:{feeder:4}}},
-  {key:'mine', name:'My plan', note:'Your settings.'},
+  {key:'today', name:'Today', note:'No changes. Today\'s buildings and zones, tested against the students expected each year. The yardstick for every other plan.'},
+  {key:'reassign', name:'Reassign only', note:'Only the zone lines move: nothing is built and no school closes. A building may switch level, say from elementary to middle, if that helps.', s:{allow:REASSIGN}},
+  {key:'ladder', name:'Reassign, then build', note:'Starts from plan 2, then may also close schools, add seats or build new ones where that lowers the cost further. Shows what building adds once the free fixes are used up.', s:{allow:ALL}, from:'reassign'},
+  {key:'all', name:'Everything allowed', note:'Every kind of change is open at once: zone lines, level changes, closures, added seats and new schools, with all sliders at the standard 1×.', s:{allow:ALL}},
+  {key:'open', name:'Keep every school open', note:'Like plan 4, but no school may close.', s:{allow:{convert:true, swap:true, add:true, build:true}}},
+  {key:'calm', name:'Least disruption', note:'Like plan 4, but moving a student or closing a school counts four times as much, so it changes as little as it can.', s:{allow:ALL, knobs:{stability:4}}},
+  {key:'trips', name:'Shortest trips', note:'Like plan 4, but every kilometer of the trip to school counts three times as much.', s:{allow:ALL, knobs:{trips:3}}},
+  {key:'fair', name:'Fairness first', note:'Like plan 4, but long trips from poor areas, and closing the schools that serve them, count three times as much.', s:{allow:ALL, knobs:{equity:3}}},
+  {key:'lean', name:'Lowest running cost', note:'Like plan 4, but empty seats count twice and running buildings 1.5 times as much, so it favors fewer, fuller buildings.', s:{allow:ALL, knobs:{empty:2, running:1.5}}},
+  {key:'feederfree', name:'Feeders ignored', note:'Like plan 2, but classmates moving up to the same next school counts for nothing.', s:{allow:REASSIGN, knobs:{feeder:0}}},
+  {key:'feederstrict', name:'Feeders kept strictly', note:'Like plan 2, but splitting classmates between next schools counts four times as much.', s:{allow:REASSIGN, knobs:{feeder:4}}},
+  {key:'mine', name:'My plan', note:'Your own plan: the sliders and switches under “Your settings”. Press “Solve my plan”.'},
   // Not shown as plans: the rest of the feeder trade-off table
   {key:'feederhalf', hidden:true, s:{allow:REASSIGN, knobs:{feeder:0.5}}},
   {key:'feederdouble', hidden:true, s:{allow:REASSIGN, knobs:{feeder:2}}}
 ];
 var SHOWN = PRESETS.filter(function(p){ return !p.hidden; });
+SHOWN.forEach(function(p, i){ p.n = i + 1; p.label = p.n + '. ' + p.name; });   // numbered, so notes can say "like plan 4"
 var FEEDER_STEPS = [['feederfree', 0], ['feederhalf', 0.5], ['reassign', 1], ['feederdouble', 2], ['feederstrict', 4]];
 
 var KNOBS = [
@@ -322,16 +323,16 @@ function verdict(key){
   var count = {};
   r.actions.forEach(function(a){ count[a.type] = (count[a.type] || 0) + 1; });
   if (key === 'today'){
-    return 'Doing nothing costs <b>' + money(b.parts.total) + '</b> a year and leaves <b>' + fmt(b.portableYears) + '</b> student-years in temporary classrooms, 2027&ndash;2046.';
+    return 'Doing nothing costs <b>' + money(b.standard.total) + '</b> a year at standard prices and leaves <b>' + fmt(b.portableYears) + '</b> student-years in temporary classrooms, 2027&ndash;2046.';
   }
-  var text = '<b>' + money(p.parts.total) + '</b> a year against ' + money(b.parts.total) + ' for doing nothing. ' +
+  var text = '<b>' + money(p.standard.total) + '</b> a year against ' + money(b.standard.total) + ' for doing nothing, both at standard prices. ' +
     'Student-years in temporary classrooms, 2027&ndash;2046: <b>' + fmt(p.portableYears) + '</b> (' + fmt(b.portableYears) + ' if nothing changes). ' +
     '<b>' + fmt(p.moved) + '</b> students change school; <b>' + p.schools + '</b> schools open (117 today). ' +
     'Feeders split: <b>' + p.splits[0] + '</b> elementary and <b>' + p.splits[1] + '</b> middle schools send students on to more than one school (today ' + b.splits[0] + ' and ' + b.splits[1] + ').';
   var changes = [count.close && count.close + ' closures', count.convert && count.convert + ' level changes', count.add && count.add + ' additions', count.new && count.new + ' new schools'].filter(Boolean);
   text += ' ' + (changes.length ? 'Building changes: ' + changes.join(', ') + '.' : 'No building changes: zones alone.');
   if (key === 'ladder' && results.reassign){
-    text += ' Building on "Reassign only" adds ' + money(p.parts.building) + ' a year of construction and saves ' + money(results.reassign.plan.parts.total - p.parts.total) + ' a year in all.';
+    text += ' Building on "Reassign only" adds ' + money(p.parts.building) + ' a year of construction and saves ' + money(results.reassign.plan.standard.total - p.standard.total) + ' a year in all.';
   }
   return text;
 }
@@ -391,7 +392,7 @@ function drawNumbers(){
     row('Full', function(p, i){ return p ? p.totals[i].students[k] / p.totals[i].seats[k] : now.students / now.seats; }, pct) +
     row('Students over capacity', pick('over'), fmt) +
     row('Average trip, all levels (km)', function(p, i){ return p ? p.totals[i].km : r.base.totals[0].km; }, function(x){ return x.toFixed(1); });
-  $('headline').innerHTML = esc(PRESETS.filter(function(p){ return p.key === state.pick; })[0].name) + (state.today ? ': today\'s zones' : '');
+  $('headline').innerHTML = esc(SHOWN.filter(function(p){ return p.key === state.pick; })[0].label) + (state.today ? ': today\'s zones' : '');
 }
 
 // --- Compare plans ----------------------------------------------------------------
@@ -406,7 +407,7 @@ function drawGrid(){
   var grid = $('grid');
   if (grid.hidden){ return; }
   grid.innerHTML = SHOWN.map(function(p){
-    return '<button class="tile' + (p.key === state.pick ? ' on' : '') + '" data-key="' + p.key + '"><h3>' + esc(p.name) + '</h3><p>' + esc(p.note) + '</p><canvas width="420" height="420"></canvas><div class="stats"></div></button>';
+    return '<button class="tile' + (p.key === state.pick ? ' on' : '') + '" data-key="' + p.key + '"><h3>' + esc(p.label) + '</h3><p>' + esc(p.note) + '</p><canvas width="420" height="420"></canvas><div class="stats"></div></button>';
   }).join('');
   grid.querySelectorAll('.tile').forEach(function(tile){ drawTile(tile, tile.dataset.key); });
 }
@@ -440,7 +441,7 @@ function drawTile(tile, key){
   var count = {};
   if (v.result){ v.result.actions.forEach(function(a){ count[a.type] = (count[a.type] || 0) + 1; }); }
   var rows = [
-    ['Cost a year', money(plan.parts.total)],
+    ['Cost a year, standard prices', money(plan.standard.total)],
     ['Temporary-classroom student-years', fmt(plan.portableYears)],
     ['Students who change school', fmt(plan.moved || 0)],
     ['Schools open', plan.schools],
@@ -455,14 +456,14 @@ function drawTile(tile, key){
 $('grid').addEventListener('click', function(ev){
   var tile = ev.target.closest('.tile');
   if (!tile){ return; }
-  state.pick = tile.dataset.key;
+  choose(tile.dataset.key);
   setView('map');
 });
 
 // --- Controls ---------------------------------------------------------------------
 
-$('pick').innerHTML = SHOWN.map(function(p){ return '<option value="' + p.key + '">' + esc(p.name) + '</option>'; }).join('');
-$('pick').addEventListener('change', function(){ state.pick = this.value; refresh(); });
+$('pick').innerHTML = SHOWN.map(function(p){ return '<option value="' + p.key + '" title="' + esc(p.note) + '">' + esc(p.label) + '</option>'; }).join('');
+$('pick').addEventListener('change', function(){ choose(this.value); });
 $('levels').addEventListener('click', function(ev){ if (ev.target.dataset.level){ setLevel(+ev.target.dataset.level); } });
 $('today').addEventListener('change', function(){ state.today = this.checked; refresh(); });
 $('moves').addEventListener('change', function(){ state.moves = this.checked; refresh(); });
@@ -482,6 +483,22 @@ $('knobs').innerHTML = KNOBS.map(function(n){
 }).join('');
 $('knobs').addEventListener('input', function(ev){ $('v-' + ev.target.dataset.k).innerHTML = (+ev.target.value).toFixed(2).replace(/\.?0+$/, '') + '&times;'; });
 $('allow').innerHTML = ALLOW.map(function(a){ return '<label><input type="checkbox" data-a="' + a.k + '" checked> ' + a.name + '</label>'; }).join('');
+
+// Picking a plan shows its settings on the sliders and switches, so changing
+// them and solving starts from that plan. "My plan" keeps what is there.
+function choose(key){
+  var p = PRESETS.filter(function(x){ return x.key === key; })[0];
+  state.pick = key;
+  if (key !== 'mine'){
+    var knobs = (p.s && p.s.knobs) || {}, allow = (p.s && p.s.allow) || {};   // Today: nothing allowed
+    document.querySelectorAll('#knobs input').forEach(function(input){
+      input.value = knobs[input.dataset.k] == null ? 1 : knobs[input.dataset.k];
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+    ALLOW.forEach(function(a){ document.querySelector('[data-a="' + a.k + '"]').checked = !!allow[a.k]; });
+  }
+  refresh();
+}
 
 function mySettings(){
   var knobs = {}, allow = {};
@@ -508,8 +525,10 @@ $('share').addEventListener('click', function(){
   var s = mySettings(), parts = ['scenario=' + s.scenario];
   Object.keys(s.knobs).forEach(function(k){ if (s.knobs[k] !== 1){ parts.push(k + '=' + s.knobs[k]); } });
   ALLOW.forEach(function(a){ if (!s.allow[a.k]){ parts.push(a.k + '=0'); } });
-  location.hash = parts.join('&');
-  navigator.clipboard.writeText(location.href).then(function(){ $('status').textContent = 'Link copied.'; }, function(){ $('status').textContent = 'Link in the address bar.'; });
+  // Inside the app, the link opens the app in planning mode
+  var embedded = window.top !== window;
+  if (embedded){ window.top.history.replaceState(null, '', '#plan&' + parts.join('&')); } else { location.hash = parts.join('&'); }
+  navigator.clipboard.writeText(embedded ? window.top.location.href : location.href).then(function(){ $('status').textContent = 'Link copied.'; }, function(){ $('status').textContent = 'Link in the address bar.'; });
 });
 function readLink(){
   if (!location.hash){ return false; }
@@ -533,6 +552,7 @@ $('infoBtn').addEventListener('click', function(){ infoTab.click(); });
 
 function refresh(){
   $('pick').value = state.pick;
+  $('planNote').textContent = SHOWN.filter(function(p){ return p.key === state.pick; })[0].note;
   document.querySelectorAll('#levels button').forEach(function(b){ b.setAttribute('aria-pressed', +b.dataset.level === state.level); });
   $('verdict').innerHTML = verdict(state.pick);
   drawMap(); drawActions(); drawNumbers(); drawGrid(); drawFeeders();
@@ -610,7 +630,7 @@ var EXPLAIN = {
     return out;
   },
   18:function(f){
-    var pb = f.b.parts, pp = f.p.parts;
+    var pb = f.b.standard, pp = f.p.standard;   // one yardstick for every plan
     function diff(k){ var d = pp[k] - pb[k]; return (d < 0 ? 'saves ' : 'costs ') + money(Math.abs(d)); }
     if (f.key === 'today'){
       return ['Doing nothing is a plan too, and the planner prices it: ' + money(pb.total) + ' a year in this model, of which ' + money(pb.crowding) + ' is crowding and ' + money(pb.empty) + ' is empty seats beyond a 10% reserve.',
@@ -643,7 +663,7 @@ document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape'){ $('
 
 // For the tour (tour.js)
 window.Planner = {
-  pick:function(key){ state.pick = key; refresh(); },
+  pick:function(key){ choose(key); },
   level:setLevel,
   year:function(yr){ state.year = yr; refresh(); },
   view:setView,
@@ -653,9 +673,13 @@ window.Planner = {
   closeExplain:function(){ $('explain').style.display = 'none'; }
 };
 
+// Back to "Today and history": the app page when embedded, else open it
+document.querySelector('.modes [data-mode="today"]').addEventListener('click', function(){
+  if (window.top !== window){ window.top.postMessage({mode:'today'}, location.origin); } else { location.href = '../'; }
+});
+
 $('detail').innerHTML = '<span class="lbl">' + (L.Browser.mobile ? 'Tap' : 'Point at') + ' an area or a school for its details. Minimize this panel to stop identifying.</span>';
 var linked = readLink();
 solveAll();
-if (linked){ $('run').click(); }
-refresh();
+if (linked){ $('run').click(); refresh(); } else { choose(state.pick); }   // the sliders show the opening plan
 })();

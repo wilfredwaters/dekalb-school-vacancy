@@ -530,4 +530,12 @@ var hash = location.hash.slice(1).split('/');
 if (+hash[1] >= FIRST_YEAR){ state.stop = Math.min(+hash[1], FORECAST_STOP); $('slider').value = state.stop; }
 setLevel(LEVEL[hash[0]] ? hash[0] : 'es');
 setSort(state.sort);
+
+// For the tour (tour-steps.js)
+window.Seats = {
+  level:setLevel,
+  go:function(to){ stop(); go(to); },
+  school:function(id){ var i = SCHOOLS.findIndex(function(s){ return s.id === id; }); if (i >= 0){ openSchool(i); } },
+  COUNT_YEAR:COUNT_YEAR, FIRST_YEAR:FIRST_YEAR
+};
 })();

@@ -506,6 +506,11 @@ function solve(m, settings, progress){
   }
   ctx.passes = FINAL_PASSES;
   evaluate(m, ctx, plan);  // a last full pass over every level
+  // One yardstick for every plan: priced again at the default weights, so plans
+  // solved with different sliders, and doing nothing, compare like for like
+  var standard = prepare(m, {scenario:settings.scenario, committed:settings.committed, allow:{}, knobs:{}});
+  base.standard = score(m, standard, base, base.loads);
+  plan.standard = score(m, standard, plan, plan.loads);
   return report(m, ctx, base, plan);
 }
 
@@ -642,7 +647,7 @@ function report(m, ctx, base, plan){
 
   function summary(p){
     var t = totals(m, ctx, p);
-    return {parts:p.parts, totals:t, portableYears:portableYears(t), moved:moved(m, p), pieces:pieces(m, p), splits:splits(m, ctx, p),
+    return {parts:p.parts, standard:p.standard, totals:t, portableYears:portableYears(t), moved:moved(m, p), pieces:pieces(m, p), splits:splits(m, ctx, p),
       schools:p.use.filter(Boolean).length,
       use:m.places.map(function(x, j){ return p.use[j] ? [p.use[j], p.cap[j]] : null; }),
       action:p.action.slice(),
