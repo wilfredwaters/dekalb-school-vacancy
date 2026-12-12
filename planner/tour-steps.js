@@ -3,7 +3,7 @@
 'use strict';
 
 var STEPS = [
-  {at:'#map', say:'This is DeKalb County. Each small area is a planning unit, the piece the district uses to draw zones. Its color shows how full its school would be: red over capacity, green about right, yellow mostly empty.', act:function(){ Planner.view('map'); Planner.level(0); }},
+  {at:'#map', say:'This is DeKalb County. Each small area is a census block, the piece the district draws zones from. Its color shows how full its school would be: red over capacity, green about right, yellow mostly empty.', act:function(){ Planner.view('map'); Planner.level(0); }},
   {at:'#pick', say:'Start with "Today": today\'s buildings and zones, with the students expected in each year. Red in the north means children in temporary classrooms.', click:true, act:function(){ Planner.pick('today'); }},
   {at:'#yrs [data-year="2031"]', say:'Pick a year. 2026 is the district\'s October count; 2031, 2036 and 2046 use forecasts of where children will live.', click:true, act:function(){ Planner.year(2031); }},
   {at:'#detail', say:'Point at any area or school and its details appear here. This is Ashford Park Elementary: 480 seats, 16 portable classrooms, and many more children zoned for it.', act:function(){ Planner.place(113); }},

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Inside the app this page runs in a frame: links leave it and open in the whole window -->
+<base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeKalb School Planner</title>
 <meta name="description" content="Try your own plan for DeKalb County's school buildings and zones, 2026 to 2046, and compare it with others.">
@@ -44,8 +46,10 @@
     <button data-level="0">Elementary</button><button data-level="1">Middle</button><button data-level="2">High</button>
   </div>
   <label class="tick"><input type="checkbox" id="today"> Show today's zones instead</label>
-  <label class="tick"><input type="checkbox" id="nums" checked> Number of empty seats (&ldquo;over&rdquo; = students beyond capacity)</label>
+  <label class="tick"><input type="checkbox" id="nums" checked><span>Number of empty seats (&ldquo;over&rdquo; = students beyond capacity)</span></label>
   <label class="tick"><input type="checkbox" id="moves"> Outline areas that change school</label>
+  <label class="tick"><input type="checkbox" id="dip" checked><i class="sw dip"></i><span>Areas where <b>no high school diploma</b> is a top-3 structural driver</span></label>
+  <label class="tick"><input type="checkbox" id="pov" checked><i class="sw pov"></i><span>Areas where <b>poverty</b> is a major issue</span></label>
 
   <h2>Your settings</h2>
   <p class="note">Every cost is in dollars a year, so the sliders trade like for like. 1&times; is the default. Picking a plan sets these to its settings; change them and press &ldquo;Solve my plan&rdquo; to make your own.</p>
@@ -99,7 +103,7 @@
 
   <h3>What it decides</h3>
   <ul>
-    <li><b>Zones:</b> which elementary, middle and high school serves each of 3,262 planning units, the small areas the district uses to draw zones.</li>
+    <li><b>Zones:</b> which elementary, middle and high school serves each of 6,186 census blocks, the pieces the district draws its zones from. Blocks follow streets and streams, so plan zones draw like the district's own maps.</li>
     <li><b>Buildings:</b> each zoned school can stay as it is, close, change level (an elementary building can become a high school), swap levels with a neighbor, or gain permanent seats. A new school can go on district land that is vacant.</li>
     <li>Magnet, theme and charter schools stay as they are.</li>
   </ul>
@@ -127,7 +131,7 @@
 
   <h3>Students and growth</h3>
   <ul>
-    <li>Students by planning unit: the district's 2024 resident attendee counts, rescaled so each zone matches its October 2026 total, then raised by the share who attend another zoned school (11%, 8%, 11% by level), so totals match October 2026 enrollment at zoned schools: 35,585 elementary, 15,735 middle, 23,116 high.</li>
+    <li>Students by block: the district counts resident attendees by planning unit (2024); each unit's count is shared among the census blocks it overlaps, by area. The counts are then rescaled so each zone matches its October 2026 total, then raised by the share who attend another zoned school (11%, 8%, 11% by level), so totals match October 2026 enrollment at zoned schools: 35,585 elementary, 15,735 middle, 23,116 high.</li>
     <li>Growth by area: the Atlanta Regional Commission's Series 17 population forecasts by census tract for 2030, 2040 and 2050, read between years.</li>
     <li>Children per resident: DCSD students per DeKalb resident fell about 2.1% a year from 2016 to 2026. <i>Low</i> keeps that fall to 2036 and halves it after; <i>central</i> lets it fade to zero by 2036; <i>high</i> holds today's rate.</li>
     <li>Projects already under way stay in: Dresden's replacement (960 seats, 2027), Sequoyah Middle's renovation (1,240 seats, 2027) and the new Sequoyah High (1,705 seats, 2029). The baseline, "Today", has none of them.</li>
@@ -138,7 +142,8 @@
     <li>A first version, built in a day. It finds good plans, not the best possible one.</li>
     <li>Feeder patterns are priced, not required. A school counts as split when at least 10% of its students go on to a second school. Today 10 elementary and 1 middle school are split this way.</li>
     <li>Distances are straight lines with a detour factor, not routes or drive times. Walk zones, bus routes, programs, special education and school culture are not modeled.</li>
-    <li>Zone pieces: the planning units leave gaps for roads, parks and land with no homes, so even today's zones count as several pieces each. The planner reports pieces against today's.</li>
+    <li>Students per block are estimated: a planning unit's students are assumed to live evenly across its area.</li>
+    <li>Zone pieces: a few of today's zones already come in more than one piece, split by a lake or a highway. The planner leaves those alone and reports pieces against today's.</li>
     <li>Converting levels: the seats a building gives at another level are assumed (elementary to middle 1.0&times;, elementary to high 0.8&times;, middle to high 0.85&times;). New schools: 750, 1,100 or 1,600 seats, on vacant district land of at least 8, 15 or 25 acres.</li>
     <li>Race is not used. The Supreme Court limited student assignment by race in 2007 (<i>Parents Involved v. Seattle</i>). The fairness setting uses poverty.</li>
     <li>Dollar figures are rough public-sector estimates, chosen to make trade-offs comparable, not a budget.</li>
@@ -146,7 +151,7 @@
 
   <h3>Sources</h3>
   <ul>
-    <li>DCSD planning department, ArcGIS Online: <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Resident_Attendees_2024/FeatureServer" target="_blank" rel="noopener">resident attendees by planning unit, 2024</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Points/FeatureServer" target="_blank" rel="noopener">facility condition and adequacy, 2025</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Sites/FeatureServer" target="_blank" rel="noopener">district sites</a>, zones and schools.</li>
+    <li>DCSD planning department, ArcGIS Online: <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Resident_Attendees_2024/FeatureServer" target="_blank" rel="noopener">resident attendees by planning unit, 2024</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/CensusBlocks20_ESMSHS/FeatureServer" target="_blank" rel="noopener">census blocks with their zones</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Points/FeatureServer" target="_blank" rel="noopener">facility condition and adequacy, 2025</a>, <a href="https://services3.arcgis.com/3TzhpgpIaE4cOUGc/arcgis/rest/services/Facility_Sites/FeatureServer" target="_blank" rel="noopener">district sites</a>, zones and schools.</li>
     <li>DCSD, <a href="https://www.dekalbschoolsga.org/fs/resource-manager/view/d3e27430-bf92-4c8a-8127-b7cc13dc7260" target="_blank" rel="noopener">School Enrollment and Capacity Report</a> and <a href="https://www.dekalbschoolsga.org/fs/resource-manager/view/4a26b3e7-d3d6-4504-bc66-60564a36abf8" target="_blank" rel="noopener">Students by Area of Residence</a>, October 2026; <a href="https://www.dekalbschoolsga.org/divisions/access-and-opportunity/sap/engagement-session-4" target="_blank" rel="noopener">Engagement Session 4</a>, December 2026.</li>
     <li>Atlanta Regional Commission, <a href="https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services/ARC_Forecasts_S17_2050/FeatureServer" target="_blank" rel="noopener">Series 17 forecasts to 2050</a>.</li>
     <li>CDC/ATSDR Social Vulnerability Index 2022, for poverty.</li>

@@ -15,6 +15,8 @@ ARC = "https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services"
 DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
 
 LAYERS = {
+    # Census blocks tagged with their zones: what the district draws zones from
+    "blocks": (f"{DISTRICT}/CensusBlocks20_ESMSHS/FeatureServer/9", "1=1"),
     # Students living in each planning unit, by level, 2024 (the newest countywide count)
     "planning_units": (f"{DISTRICT}/Resident_Attendees_2024/FeatureServer/4", "1=1"),
     # Facility condition (FCA) and educational adequacy (ESA), 2025

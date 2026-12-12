@@ -55,7 +55,7 @@ var ALLOW = [
   {k:'build', name:'New schools on district land'}
 ];
 
-var state = {pick:'reassign', level:0, year:2031, today:false, moves:false, nums:true};
+var state = {pick:'reassign', level:0, year:2031, today:false, moves:false, nums:true, dip:true, pov:true};
 var results = {}, running = {};
 
 function $(id){ return document.getElementById(id); }
@@ -214,6 +214,28 @@ var marks = PLACES.map(function(p, j){
   return dot;
 });
 var badges = L.layerGroup().addTo(map);
+
+// Poverty and no-diploma areas: outlined where a flagged area meets one that is
+// not. They stay put from plan to plan, so you can see where zone lines cut
+// through poor neighborhoods. Same rules as "Today and history".
+var flagLines = (function(){
+  var at = {}, out = {pov:[], dip:[]};
+  UNITS.forEach(function(u, i){ at[u.id] = i; });
+  EDGES.forEach(function(e){
+    var a = UNITS[at[e[0]]], b = UNITS[at[e[1]]];
+    if (!a || !b){ return; }
+    var line = e[2].map(function(q){ return [q[1], q[0]]; });
+    if (a.poor !== b.poor){ out.pov.push(line); }
+    if (a.dip !== b.dip){ out.dip.push(line); }
+  });
+  // The dashed line is drawn first, with no backing, so the blue one stays visible on top
+  return {
+    dip:L.polyline(out.dip, {renderer:canvas, color:'#000', weight:2, dashArray:'6 5', interactive:false}),
+    pov:L.polyline(out.pov, {renderer:canvas, color:'#2446c8', weight:3, interactive:false})
+  };
+})();
+function drawFlags(){ ['dip', 'pov'].forEach(function(k){ flagLines[k].removeFrom(map); if (state[k]){ flagLines[k].addTo(map); } }); }
+drawFlags();
 var nums = L.layerGroup().addTo(map);
 var LABEL_H = 14, LABEL_CH = 7.2;   // a number's height and width per letter, px
 map.on('zoomend', function(){ drawMap(); });
@@ -240,11 +262,16 @@ function drawMap(){
   var zone = [], moved = [];
   var at = {};
   UNITS.forEach(function(u, i){ at[u.id] = i; });
-  EDGES.forEach(function(e){
-    var a = at[e[0]], b = at[e[1]];
-    if (a == null || b == null){ return; }
-    if (assignOf(plan, k, a, year) !== assignOf(plan, k, b, year)){ zone.push(e[2].map(function(q){ return [q[1], q[0]]; })); }
-  });
+  if (state.today || plan === TODAY || year === 2026){
+    // Today's zones: the district's own lines, as in "Today and history"
+    ZONE_LINES[LEVELS[k]].forEach(function(ring){ zone.push(ring.map(function(q){ return [q[1], q[0]]; })); });
+  } else {
+    EDGES.forEach(function(e){
+      var a = at[e[0]], b = at[e[1]];
+      if (a == null || b == null){ return; }
+      if (assignOf(plan, k, a, year) !== assignOf(plan, k, b, year)){ zone.push(e[2].map(function(q){ return [q[1], q[0]]; })); }
+    });
+  }
   if (state.moves && !state.today && year !== 2026 && plan !== TODAY){
     UNITS.forEach(function(u, i){
       if (u.d[k] > 0 && plan.assign[k][i] !== TODAY.assign[k][i]){
@@ -311,7 +338,7 @@ function drawNums(plan, k, year, full){
 
 function showUnit(i){
   var u = UNITS[i], v = view(state.pick), r = v && v.result, f = r ? r.f : [1, 1, 1];
-  var html = '<h2>Planning unit ' + u.id + '</h2><span class="lbl">' + (u.poor ? 'In a poor area' : '') + '</span>';
+  var html = '<h2>Census block ' + u.id + '</h2><span class="lbl">' + [u.poor && 'Poverty is a major issue here', u.dip && 'no high school diploma is a top-3 structural driver'].filter(Boolean).join('; ') + '</span>';
   html += '<table><tr><th></th><th>2026</th><th>2046</th></tr>' + LEVELS.map(function(lv, k){
     return '<tr><td>' + LEVEL_NAME[k] + '</td><td>' + u.d[k].toFixed(0) + '</td><td>' + (u.d[k] * u.g[2] * f[2]).toFixed(0) + '</td></tr>';
   }).join('') + '</table><div class="lbl">Students living here, by level</div>';
@@ -502,6 +529,7 @@ $('levels').addEventListener('click', function(ev){ if (ev.target.dataset.level)
 $('today').addEventListener('change', function(){ state.today = this.checked; refresh(); });
 $('moves').addEventListener('change', function(){ state.moves = this.checked; refresh(); });
 $('nums').addEventListener('change', function(){ state.nums = this.checked; drawMap(); });
+['dip', 'pov'].forEach(function(k){ $(k).addEventListener('change', function(){ state[k] = this.checked; drawFlags(); }); });
 document.querySelector('[role=group][aria-label=View]').addEventListener('click', function(ev){ if (ev.target.dataset.view){ setView(ev.target.dataset.view); } });
 
 function setLevel(k){ state.level = k; refresh(); }
@@ -679,7 +707,7 @@ var EXPLAIN = {
       out.push('The key result: with no construction and no closures, redrawing zones alone removes nearly all crowding under the ' + $('scenario').value + ' growth assumption. Level changes and swaps were allowed but never paid off, because nearby spare seats at the right level already exist. The real cost is disruption.');
     }
     if (f.count.close.length){ out.push('Closures (' + f.count.close.length + ') follow from pricing a building at about $1 million a year plus repairs and fitness for teaching, against $600,000 a year of neighborhood loss and longer trips. If you value neighborhood schools more, raise "Disruption" and the closures fall away.'); }
-    out.push('What you have to believe: the 2024 counts by planning unit, rescaled to October 2026, show where students live; ARC\'s tract forecasts are right about where growth goes; and the dollar weights reflect your values. Not modeled: walk zones, bus routes, programs and special education. Treat it as a way to see trade-offs, not as a finished plan.');
+    out.push('What you have to believe: the district\'s 2024 counts by planning unit, shared among census blocks by area and rescaled to October 2026, show where students live; ARC\'s tract forecasts are right about where growth goes; and the dollar weights reflect your values. Not modeled: walk zones, bus routes, programs and special education. Treat it as a way to see trade-offs, not as a finished plan.');
     return out;
   }
 };

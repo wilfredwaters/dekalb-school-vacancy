@@ -1,5 +1,6 @@
 """Build plan-data.js for the planner. Usage: python3 tools/build.py (needs the duckdb CLI).
 
+  data/blocks.geojson           census blocks with today's school by level: the planner's pieces
   data/planning_units.geojson   students living in each planning unit, by level (district, 2024)
   data/residence_2026.csv       students living in each zone, October 2026 (typed from the district's PDF)
   data/portables_2026.csv       portable classrooms per school, October 2026 (same report)
@@ -81,13 +82,12 @@ def residence():
 
 
 def units():
-    if "--reuse" not in sys.argv:  # the gap-filling step takes about two minutes
+    if "--reuse" not in sys.argv:  # the spatial step takes a minute or two
         subprocess.run(["duckdb", "-bail"], input=(ROOT / "tools/build.sql").read_text(), text=True, cwd=ROOT, check=True)
     placed = {u["oid"]: u for u in json.loads((DATA / "out_units.json").read_text())}
 
-    counts = {}
-    for p, _ in rows("planning_units"):
-        counts[p["OBJECTID"]] = {"es": (p["F0_5"] or 0) + (p["P3_PK"] or 0), "ms": p["F6_8"] or 0, "hs": p["F9_12"] or 0}
+    # Students per block: build.sql shares each planning unit's 2024 count among its blocks, by area
+    counts = {oid: {lv: u[lv + "_raw"] for lv in LEVELS} for oid, u in placed.items()}
 
     # 2024 counts, rescaled so each zone matches October 2026, then raised by the
     # share of students who attend another zoned school, so totals match enrollment
@@ -128,6 +128,8 @@ def poverty(out):
     for u in out:
         t = u.pop("t20")
         u["poor"] = int(bool(t) and ("POV150" in drivers.get(t, []) or (rate.get(t) or 0) >= POOR_LINE))
+        # No high school diploma is a top-3 structural driver of its tract (as on the map)
+        u["dip"] = int(bool(t) and "NOHSDP" in drivers.get(t, []))
 
 
 # --- Buildings and sites -----------------------------------------------------
@@ -182,7 +184,12 @@ if __name__ == "__main__":
         edges += [[e["a"], e["b"], p] for p in parts_ if len(p) > 1]
 
     near = [[e["a"], e["b"]] for e in json.loads((DATA / "out_next.json").read_text())]
-    parts = {"YEARS": YEARS, "UNITS": plan_units, "EDGES": edges, "NEXT": near, "BUILDINGS": buildings(), "SITES": sites()}
+
+    # Today's zones as the map app draws them, so "today" looks the same in both modes
+    app = (ROOT.parent / "data.js").read_text()
+    zones = json.loads(app[app.index("var ZONES = ") + len("var ZONES = "):].split(";\n", 1)[0])
+    zone_lines = {lv: [ring for z in zones[lv] for poly in (z["geometry"]["coordinates"] if z["geometry"]["type"] == "MultiPolygon" else [z["geometry"]["coordinates"]]) for ring in poly] for lv in LEVELS}
+    parts = {"YEARS": YEARS, "UNITS": plan_units, "EDGES": edges, "NEXT": near, "ZONE_LINES": zone_lines, "BUILDINGS": buildings(), "SITES": sites()}
     text = "\n".join(f"var {k} = {json.dumps(v, separators=(',', ':'))};" for k, v in parts.items())
     (ROOT / "plan-data.js").write_text("// Made by tools/build.py. Don't edit.\n" + text + "\n")
     print("plan-data.js", round(len(text) / 1e6, 1), "MB | units", len(plan_units), "| poor", sum(u["poor"] for u in plan_units))

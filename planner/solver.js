@@ -23,6 +23,7 @@ var NEAREST = 8;               // schools a planning unit may be assigned to
 var HORIZON = [5, 5, 10];      // years each milestone stands for: 2027-31, 2032-36, 2037-46
 var LIFE = 30, DISRUPTION_YEARS = 20; // years capital and one-off moves are spread over
 var MAX_ROUNDS = 60;
+var SCRAP_UNITS = 12, SCRAP_SHARE = 0.15; // a zone piece this small, beside its zone's main piece, is a scrap
 var TRIES = 16;                // changes tried fully each round, the most promising first
 var SEARCH_PASSES = 3, FINAL_PASSES = 30; // inner-loop passes while searching, and at the end
 var CLOSE_BELOW = 0.95;        // only schools under this share full are tried for closing
@@ -276,6 +277,14 @@ function split(m, ctx, plan, i, k, j){
   return 2 * ctx.cost.whole * ctx.cost.splitEdge * n;
 }
 
+// Does unit i touch a unit already at school j? Units join only a zone they border,
+// so zones grow outward as whole shapes instead of leaving scraps.
+function borders(m, assign, i, j){
+  var next = m.next[i];
+  for (var x = 0; x < next.length; x++){ if (assign[next[x]] === j){ return true; } }
+  return false;
+}
+
 // Inner loop for one level: every unit goes to its school, or the nearest open
 // one if its school closed, then units move one at a time while that lowers the
 // total. With `around` (places just changed) and the parent plan's loads, only
@@ -336,7 +345,7 @@ function assignLevel(m, ctx, plan, k, around){
       var best = from, gain = 1e-6, options = nearest(i, near);
       for (var o = 0; o < options.length; o++){
         var cand = options[o];
-        if (cand === from){ continue; }
+        if (cand === from || (ctx.contiguous && !borders(m, assign, i, cand))){ continue; }   // once tidied, zones grow from their edges
         for (y = 0; y < 3; y++){ add[y] = loads[cand][y] + d[y]; }
         var change = leave + schoolCost(ctx, plan.cap[cand], add) - schoolCost(ctx, plan.cap[cand], loads[cand]) + unitCost(m, ctx, i, k, cand) + split(m, ctx, plan, i, k, cand);
         if (-change > gain){ gain = -change; best = cand; }
@@ -506,6 +515,14 @@ function solve(m, settings, progress){
   }
   ctx.passes = FINAL_PASSES;
   evaluate(m, ctx, plan);  // a last full pass over every level
+
+  // Clean shapes: clear the scraps, solve again with zones growing only from
+  // their edges, clear again
+  tidy(m, ctx, plan);
+  ctx.contiguous = true;
+  evaluate(m, ctx, plan);
+  tidy(m, ctx, plan);
+  ctx.contiguous = false;
   // One yardstick for every plan: priced again at the default weights, so plans
   // solved with different sliders, and doing nothing, compare like for like
   var standard = prepare(m, {scenario:settings.scenario, committed:settings.committed, allow:{}, knobs:{}});
@@ -537,6 +554,69 @@ function totals(m, ctx, plan){
 }
 
 // Pieces each zone falls into; one per zone is whole
+// Scraps: small pieces of a zone stranded away from its main piece. Each goes to
+// the neighboring school it borders most, so every zone is one clean shape.
+//
+//   ┌───────────┐          ┌───────────┐
+//   │ A   ┌─┐   │          │ A         │
+//   │     │B│   │   ──►    │           │
+//   │     └─┘   │          │           │
+//   └───────────┘          └───────────┘
+function tidy(m, ctx, plan){
+  for (var k = 0; k < 3; k++){
+    var a = plan.assign[k], loads = plan.loads[k], changed = true, guard = 0;
+    while (changed && guard++ < 10){
+      changed = false;
+      componentsOf(m, a).forEach(function(byPlace){
+        byPlace.forEach(function(group, n){
+          if (n === 0){ return; }   // the main piece
+          // A piece today's zone already has (across a lake or a highway) stays
+          if (group.units.every(function(i){ return a[i] === m.home[i][k]; })){ return; }
+          var load = [0, 0, 0], all = 0;
+          group.units.forEach(function(i){ ctx.demand[i][k].forEach(function(d, y){ load[y] += d; }); });
+          byPlace.forEach(function(g){ g.units.forEach(function(i){ all += m.units[i].d[k]; }); });
+          if (group.units.length > SCRAP_UNITS && load[0] > SCRAP_SHARE * all){ return; }
+          // To the neighbor it borders most that has seats for it
+          var border = {};
+          group.units.forEach(function(i){
+            m.next[i].forEach(function(o){ if (a[o] >= 0 && a[o] !== a[i]){ border[a[o]] = (border[a[o]] || 0) + 1; } });
+          });
+          var from = a[group.units[0]];
+          var to = Object.keys(border).sort(function(x, y){ return border[y] - border[x]; }).filter(function(j){
+            return loads[j] && loads[j].every(function(l, y){ return l + load[y] <= plan.cap[j]; });
+          })[0];
+          if (to == null){ return; }
+          group.units.forEach(function(i){ a[i] = +to; });
+          for (var y = 0; y < 3; y++){ loads[from][y] -= load[y]; loads[to][y] += load[y]; }
+          changed = true;
+        });
+      });
+    }
+  }
+  // Count the loads again for the new zones, without moving anything
+  var frozen = plan.frozen;
+  plan.frozen = true;
+  evaluate(m, ctx, plan);
+  plan.frozen = frozen;
+}
+
+// Connected pieces of every zone, biggest first: one list of {units} per school
+function componentsOf(m, a){
+  var seen = new Uint8Array(m.units.length), by = {};
+  for (var s = 0; s < a.length; s++){
+    if (seen[s] || a[s] < 0){ continue; }
+    var group = {units:[]}, stack = [s];
+    seen[s] = 1;
+    while (stack.length){
+      var i = stack.pop();
+      group.units.push(i);
+      m.next[i].forEach(function(o){ if (!seen[o] && a[o] === a[i]){ seen[o] = 1; stack.push(o); } });
+    }
+    (by[a[s]] = by[a[s]] || []).push(group);
+  }
+  return Object.keys(by).map(function(j){ return by[j].sort(function(x, y){ return y.units.length - x.units.length; }); });
+}
+
 function pieces(m, plan){
   var out = [0, 0, 0];
   LEVELS.forEach(function(lv, k){
